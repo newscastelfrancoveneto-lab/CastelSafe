@@ -2,7 +2,7 @@
 // modifica index.html (o altri asset), anche se sw.js non cambia altrimenti.
 // È l'unico modo per cui il browser rileva una nuova versione disponibile e
 // mostra il badge "Aggiornamento disponibile" nell'app.
-const APP_VERSION = '2026-11-16-2';
+const APP_VERSION = '2026-11-16-3';
 
 // Cache dedicata alle icone usate dalle notifiche: le pre-carichiamo così
 // sono sempre disponibili anche se la rete è debole/assente nel momento
@@ -130,6 +130,9 @@ function readNotifPrefs() {
   return Promise.race([read, timeout]);
 }
 
+// Vibrazione della modalità «Allarme» (stessa di NP_VIBRA_ALLARME in index.html).
+const NOTIF_VIBRA_ALLARME = [600, 200, 600, 200, 600, 200, 1200, 400, 1200];
+
 function notifDefaultModo(voce, livello) {
   return (voce === 'avvisi' || livello === 'VERDE') ? 'SILENZIOSA' : 'SUONO';
 }
@@ -139,13 +142,14 @@ function inFascia(da, a, d = new Date()) {
   return da <= a ? (m >= da && m < a) : (m >= da || m < a);
 }
 
-// 'SUONO' oppure muta. Una push senza voce/livello (server vecchio) suona come
+// 'ALLARME', 'SUONO' oppure muta. L'allarme ignora le ore di quiete. Una push senza voce/livello (server vecchio) suona come
 // sempre; una voce spenta ("No") che arriva comunque (preferenze non ancora
 // sincronizzate) si mostra muta: il browser obbliga a mostrarla.
 function notifModoEffettivo(prefs, voce, livello) {
   if (!voce || !livello) return 'SUONO';
   const p = prefs || {};
   const m = (p.modi && p.modi[voce + ':' + livello]) || notifDefaultModo(voce, livello);
+  if (m === 'ALLARME') return 'ALLARME';
   if (m !== 'SUONO') return 'SILENZIOSA';
   if (p.quiete && inFascia(p.quieteDa ?? 22 * 60, p.quieteA ?? 7 * 60)) {
     const rossoPassa = livello === 'ROSSO' && p.rossoSempre !== false;
@@ -167,7 +171,12 @@ async function mostraNotifica(data) {
   };
   // silent e vibrate insieme fanno fallire showNotification (TypeError):
   // si imposta l'uno o l'altro, mai entrambi.
-  if (modo === 'SUONO') options.vibrate = [200, 100, 200];
+  if (modo === 'ALLARME') {
+    // resta a schermo finché l'utente non la chiude (su Android Chrome la ignora)
+    options.vibrate = NOTIF_VIBRA_ALLARME;
+    options.requireInteraction = true;
+    options.renotify = true;
+  } else if (modo === 'SUONO') options.vibrate = [200, 100, 200];
   else options.silent = true;
   return self.registration.showNotification(data.title || 'Nuova Allerta', options);
 }

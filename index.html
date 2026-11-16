@@ -707,6 +707,7 @@
 	.np-pill.m-NO { background: #e2e8f0; color: #475569; }
 	.np-pill.m-SILENZIOSA { background: #e0e7ff; color: #3730a3; }
 	.np-pill.m-SUONO { background: var(--primary-light); color: var(--primary); }
+	.np-pill.m-ALLARME { background: #fee2e2; color: #b91c1c; }
 	.np-note { font-size: 0.75rem; color: var(--text-muted); margin-top: 8px; line-height: 1.5; }
 	.np-status { font-size: 0.8rem; padding: 8px 12px; border-radius: 10px; background: #f1f5f9; color: var(--text-muted); margin-top: 10px; line-height: 1.45; }
 	.np-status:empty { display: none; }
@@ -737,6 +738,7 @@
 	.np-seg button { flex: 1; min-height: 38px; border: none; background: #fff; color: var(--text-main); font-size: 0.82rem; font-weight: 600; cursor: pointer; font-family: inherit; }
 	.np-seg button + button { border-left: 1px solid #cbd5e1; }
 	.np-seg button[aria-pressed="true"] { background: var(--primary); color: #fff; }
+	.np-seg button[data-modo="ALLARME"][aria-pressed="true"] { background: #dc2626; }
 	.np-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
 	.np-btn { border: 1px solid #cbd5e1; background: #fff; color: var(--text-main); border-radius: 999px; padding: 7px 12px; font-size: 0.78rem; font-weight: 600; cursor: pointer; font-family: inherit; min-height: 34px; }
 	.np-btn:disabled { opacity: 0.45; cursor: default; }
@@ -2256,6 +2258,7 @@
       <div class="np-legend-row"><i class="np-pill m-NO">No</i>Nessuna notifica, nemmeno nell'elenco</div>
       <div class="np-legend-row"><i class="np-pill m-SILENZIOSA">Muta</i>Arriva senza suono né vibrazione</div>
       <div class="np-legend-row"><i class="np-pill m-SUONO">Suono</i>Con suono e vibrazione</div>
+      <div class="np-legend-row"><i class="np-pill m-ALLARME">Allarme</i>Vibrazione lunga, suona anche nelle ore di quiete e sul computer resta a schermo finché non la chiudi</div>
     </div>
     <div class="np-note">Su iPhone suono e vibrazione dipendono anche dalle impostazioni di iOS, che potrebbero non rispettare «Muta».</div>
     <div id="np-status" class="np-status" role="status" aria-live="polite"></div>
@@ -7140,7 +7143,11 @@ async function refreshPushSubscriptionSilently() {
 const NP_DB = 'CastelSafePrefs';
 const NP_LIVELLI4 = ['ROSSO', 'ARANCIONE', 'GIALLO', 'VERDE'];
 const NP_COLORI = { ROSSO: '#dc2626', ARANCIONE: '#ea580c', GIALLO: '#ca8a04', VERDE: '#16a34a' };
-const NP_MODI = { NO: 'No', SILENZIOSA: 'Muta', SUONO: 'Suono' };
+const NP_MODI = { NO: 'No', SILENZIOSA: 'Muta', SUONO: 'Suono', ALLARME: 'Allarme' };
+// Stesso schema di NOTIF_VIBRA_ALLARME in sw.js.
+const NP_VIBRA_ALLARME = [600, 200, 600, 200, 600, 200, 1200, 400, 1200];
+// L'allarme ha senso per i peggioramenti, non per i rientri (come nell'APK).
+function npModiPer(l) { return Object.keys(NP_MODI).filter(m => !(m === 'ALLARME' && l === 'VERDE')); }
 const NP_SENSORI_LABEL = {
   PREC: 'Precipitazione', LIVIDRO: 'Livello idrometrico', PORTATA: 'Portata',
   VVENTO: 'Velocità vento', TEMP: 'Temperatura aria', RADSOL: 'Radiazione solare',
@@ -7179,7 +7186,7 @@ function npModo(v, l) {
   return npPrefs.modi[`${v.key}:${l}`] || npDefault(v.key, l);
 }
 function npSetModo(v, l, m) {
-  if (!NP_MODI[m]) return;
+  if (!npModiPer(l).includes(m)) return;
   const k = `${v.key}:${l}`;
   if (m === npDefault(v.key, l)) delete npPrefs.modi[k]; else npPrefs.modi[k] = m;
 }
@@ -7322,7 +7329,7 @@ function npPillsHtml(v) {
 function npSegHtml(v, l) {
   const cur = npModo(v, l);
   return `<div class="np-seg" role="group" aria-label="${npEtichetta(v, l)}">` +
-    Object.keys(NP_MODI).map(m =>
+    npModiPer(l).map(m =>
       `<button type="button" data-voce="${v.key}" data-livello="${l}" data-modo="${m}" aria-pressed="${cur === m}">${NP_MODI[m]}</button>`
     ).join('') + '</div>';
 }
@@ -7342,6 +7349,9 @@ function npVoceHtml(v, open) {
     `<button type="button" class="np-btn" data-azione="suono" data-voce="${v.key}">Tutto con suono</button>`,
     `<button type="button" class="np-btn" data-azione="spegni" data-voce="${v.key}">Disattiva tutto</button>`
   ];
+  if (v.livelli.includes('ROSSO')) {
+    azioni.splice(1, 0, `<button type="button" class="np-btn" data-azione="allarme" data-voce="${v.key}">Rosso con allarme</button>`);
+  }
   if (v.stazione) {
     if (NP_VOCI_SENSORI.some(x => x.stazione === v.stazione && x.key !== v.key)) {
       azioni.push(`<button type="button" class="np-btn" data-azione="stazione" data-voce="${v.key}">Uguale per la stazione</button>`);
@@ -7381,7 +7391,7 @@ function npRender() {
   h += '<div class="np-section">Avvisi e comunicazioni</div>';
   h += `<div class="np-card">${npSingleHtml(NP_VOCE_AVVISI)}${npSingleHtml(NP_VOCE_COMUNICAZIONI)}</div>`;
   h += '<div class="np-section">Ore di quiete</div><div class="np-card">';
-  h += `<label class="np-row"><div class="np-row-text"><div class="np-voce-title">Ore di quiete</div><div class="np-card-sub">In questa fascia le notifiche con suono arrivano in silenzio.</div></div><input type="checkbox" id="np-quiete"${npPrefs.quiete ? ' checked' : ''}></label>`;
+  h += `<label class="np-row"><div class="np-row-text"><div class="np-voce-title">Ore di quiete</div><div class="np-card-sub">In questa fascia le notifiche con suono arrivano in silenzio. Quelle su «Allarme» suonano comunque.</div></div><input type="checkbox" id="np-quiete"${npPrefs.quiete ? ' checked' : ''}></label>`;
   if (npPrefs.quiete) {
     h += `<div class="np-times"><label>Dalle <input type="time" id="np-quiete-da" value="${npHm(npPrefs.quieteDa)}"></label><label>Alle <input type="time" id="np-quiete-a" value="${npHm(npPrefs.quieteA)}"></label></div>`;
     h += `<label class="np-row"><div class="np-row-text"><div class="np-voce-title">Il livello rosso suona comunque</div><div class="np-card-sub">Allerta rossa e sensori oltre la soglia rossa suonano anche nelle ore di quiete.</div></div><input type="checkbox" id="np-rosso"${npPrefs.rossoSempre ? ' checked' : ''}></label>`;
@@ -7402,6 +7412,7 @@ function npAggiornaVoce(v) {
 // Stessa regola di notifModoEffettivo in sw.js (muta/suono + ore di quiete).
 function npModoEffettivo(v, l) {
   const m = npModo(v, l);
+  if (m === 'ALLARME') return 'ALLARME';
   if (m !== 'SUONO') return 'SILENZIOSA';
   const now = new Date();
   const min = now.getHours() * 60 + now.getMinutes();
@@ -7439,12 +7450,14 @@ async function npProva(v) {
     data: { url: location.pathname }
   };
   // silent e vibrate insieme fanno fallire showNotification
-  if (modo === 'SUONO') options.vibrate = [200, 100, 200];
+  if (modo === 'ALLARME') { options.vibrate = NP_VIBRA_ALLARME; options.requireInteraction = true; }
+  else if (modo === 'SUONO') options.vibrate = [200, 100, 200];
   else options.silent = true;
+  const come = { ALLARME: 'come allarme', SUONO: 'con suono', SILENZIOSA: 'muta' }[modo];
   try {
     const reg = await navigator.serviceWorker.ready;
     await reg.showNotification(`Prova: ${v.titolo}`, options);
-    npSetStatus('ok', `Notifica di prova inviata (${modo === 'SUONO' ? 'con suono' : 'muta'}). Se non la vedi, controlla le impostazioni delle notifiche del telefono.`);
+    npSetStatus('ok', `Notifica di prova inviata (${come}). Se non la vedi, controlla le impostazioni delle notifiche del telefono.`);
   } catch (e) {
     console.error('Notifica di prova fallita:', e);
     npSetStatus('err', 'Impossibile mostrare la notifica di prova: ' + (e && e.message ? e.message : e));
@@ -7475,6 +7488,7 @@ function npInitEvents() {
       case 'prova': npProva(v); return;
       case 'suono': v.livelli.forEach(l => npSetModo(v, l, l === 'VERDE' ? 'SILENZIOSA' : 'SUONO')); break;
       case 'spegni': v.livelli.forEach(l => npSetModo(v, l, 'NO')); break;
+      case 'allarme': v.livelli.forEach(l => npSetModo(v, l, { ROSSO: 'ALLARME', VERDE: 'SILENZIOSA' }[l] || 'SUONO')); break;
       case 'stazione':
       case 'tutti':
         NP_VOCI_SENSORI
