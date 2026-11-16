@@ -2,7 +2,7 @@
 // modifica index.html (o altri asset), anche se sw.js non cambia altrimenti.
 // È l'unico modo per cui il browser rileva una nuova versione disponibile e
 // mostra il badge "Aggiornamento disponibile" nell'app.
-const APP_VERSION = '2026-11-16-1';
+const APP_VERSION = '2026-11-16-2';
 
 // Cache dedicata alle icone usate dalle notifiche: le pre-carichiamo così
 // sono sempre disponibili anche se la rete è debole/assente nel momento
@@ -271,12 +271,6 @@ async function saveAndBroadcastNotification(data) {
 self.addEventListener('message', event => {
   if (event.data?.type === 'SKIP_WAITING') {
     self.skipWaiting();
-  }
-  // Pulsante "Prova" di "Personalizza notifiche": stessa strada di una push
-  // vera, ma senza finire nella cronologia delle notifiche.
-  if (event.data?.type === 'TEST_NOTIFICATION') {
-    const { voce, livello, title, body } = event.data;
-    event.waitUntil(mostraNotifica({ title, body, voce, livello, tag: 'prova-' + voce, renotify: true }));
   }
 });
 

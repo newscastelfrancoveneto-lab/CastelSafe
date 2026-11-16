@@ -7388,7 +7388,6 @@ function npRender() {
   }
   h += '</div>';
   box.innerHTML = h;
-  npAggiornaProva();
 }
 
 // Aggiorna solo la voce toccata, senza ridisegnare tutto (mantiene il focus).
@@ -7398,33 +7397,57 @@ function npAggiornaVoce(v) {
   const pills = el.querySelector('.np-pills');
   if (pills) pills.innerHTML = npPillsHtml(v);
   el.querySelectorAll('.np-seg button').forEach(b => b.setAttribute('aria-pressed', String(npModo(v, b.dataset.livello) === b.dataset.modo)));
-  npAggiornaProva();
 }
 
-// "Prova" ha senso solo con il permesso concesso e almeno un livello non spento.
-function npAggiornaProva() {
-  const granted = SUPPORTS_PUSH && ('Notification' in window) && Notification.permission === 'granted';
-  document.querySelectorAll('#np-content [data-azione="prova"]').forEach(b => {
-    const v = NP_TUTTE.find(x => x.key === b.dataset.voce);
-    b.disabled = !granted || !v.livelli.some(l => npModo(v, l) !== 'NO');
-    b.title = granted ? '' : 'Attiva prima le notifiche';
-  });
+// Stessa regola di notifModoEffettivo in sw.js (muta/suono + ore di quiete).
+function npModoEffettivo(v, l) {
+  const m = npModo(v, l);
+  if (m !== 'SUONO') return 'SILENZIOSA';
+  const now = new Date();
+  const min = now.getHours() * 60 + now.getMinutes();
+  const da = npPrefs.quieteDa, a = npPrefs.quieteA;
+  const inQuiete = npPrefs.quiete && (da <= a ? (min >= da && min < a) : (min >= da || min < a));
+  if (inQuiete && !(l === 'ROSSO' && npPrefs.rossoSempre !== false)) return 'SILENZIOSA';
+  return 'SUONO';
 }
 
-// La prova passa dal service worker, così segue esattamente la stessa logica
-// (muta/suono, ore di quiete) di una notifica vera.
+// La prova si mostra direttamente dalla pagina (reg.showNotification), non con
+// un messaggio al service worker: dopo un aggiornamento la pagina nuova può
+// girare con il service worker vecchio ancora attivo, che il messaggio lo
+// ignorerebbe senza dare errori.
 async function npProva(v) {
+  if (!SUPPORTS_PUSH || !('Notification' in window)) {
+    npSetStatus('warn', 'Le notifiche non sono disponibili su questo dispositivo.');
+    return;
+  }
+  if (Notification.permission !== 'granted') {
+    npSetStatus('warn', 'Per provare, attiva prima le notifiche con il pulsante «Attiva Notifiche Push».');
+    return;
+  }
   const l = v.livelli.find(x => npModo(v, x) !== 'NO');
-  if (!l) return;
+  if (!l) {
+    npSetStatus('warn', `«${v.titolo}» è tutta su «No»: non arriverebbe nessuna notifica.`);
+    return;
+  }
+  const modo = npModoEffettivo(v, l);
+  const options = {
+    body: `${npEtichetta(v, l)}: le notifiche di questo tipo arriveranno così.`,
+    tag: 'prova-' + v.key,
+    renotify: true,
+    icon: 'icon-192.png',
+    badge: 'badge-96.png',
+    data: { url: location.pathname }
+  };
+  // silent e vibrate insieme fanno fallire showNotification
+  if (modo === 'SUONO') options.vibrate = [200, 100, 200];
+  else options.silent = true;
   try {
     const reg = await navigator.serviceWorker.ready;
-    (reg.active || navigator.serviceWorker.controller)?.postMessage({
-      type: 'TEST_NOTIFICATION', voce: v.key, livello: l,
-      title: `Prova: ${v.titolo}`,
-      body: `${npEtichetta(v, l)}: le notifiche di questo tipo arriveranno così.`
-    });
+    await reg.showNotification(`Prova: ${v.titolo}`, options);
+    npSetStatus('ok', `Notifica di prova inviata (${modo === 'SUONO' ? 'con suono' : 'muta'}). Se non la vedi, controlla le impostazioni delle notifiche del telefono.`);
   } catch (e) {
     console.error('Notifica di prova fallita:', e);
+    npSetStatus('err', 'Impossibile mostrare la notifica di prova: ' + (e && e.message ? e.message : e));
   }
 }
 
