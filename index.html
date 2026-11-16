@@ -1128,6 +1128,19 @@
     }
     .stn-marker:hover { transform: scale(1.1); }
     .stn-marker.active { border: 3px solid #fff; background: #0f172a; transform: scale(1.15); z-index: 1000 !important; }
+    .stn-marker { position: relative; }
+    .stn-flag {
+      position: absolute; top: -9px; right: -11px; min-width: 18px; height: 18px; padding: 0 3px;
+      border-radius: 9px; border: 2px solid #fff; display: flex; align-items: center; justify-content: center;
+      font: 800 10px/1 Inter, sans-serif; color: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.35); pointer-events: none;
+    }
+    .stn-flag.fast { background: #dc2626; animation: stn-flag-pulse 1.6s ease-out infinite; }
+    .stn-flag.up { background: #ea580c; }
+    @keyframes stn-flag-pulse { 0% { box-shadow: 0 0 0 0 rgba(220,38,38,.6); } 100% { box-shadow: 0 0 0 10px rgba(220,38,38,0); } }
+    @media (prefers-reduced-motion: reduce) { .stn-flag.fast { animation: none; } }
+    .trend-ar { margin-left: 4px; font-weight: 800; }
+    .trend-ar.fast { color: #dc2626; } .trend-ar.up { color: #ea580c; } .trend-ar.down { color: #16a34a; } .trend-ar.flat { color: #94a3b8; }
+    .trend-note { margin: -6px 0 14px; padding: 8px 12px; border-radius: 10px; background: #fee2e2; color: #b91c1c; font-size: 0.8rem; font-weight: 700; }
 
     /* ── MARKER "LA MIA POSIZIONE" ── */
     .user-location-icon { position: relative; width: 22px; height: 22px; pointer-events: none; }
@@ -4788,9 +4801,16 @@ async function loadOSMNode(stn) {
 function buildIcon(stn, active) {
   const size = active ? 32 : 26, anchor = size / 2;
   return L.divIcon({
-    html: `<div class="stn-marker${active ? ' active' : ''}" style="width:${size}px;height:${size}px;">${ARPA_SVG}</div>`,
+    html: `<div class="stn-marker${active ? ' active' : ''}" style="width:${size}px;height:${size}px;">${ARPA_SVG}${stnFlagHtml(stn)}</div>`,
     className: '', iconSize: [size, size], iconAnchor: [anchor, anchor], popupAnchor: [0, -anchor - 6]
   });
+}
+
+function stnFlagHtml(stn) {
+  const f = stationTrend[stn.id];
+  if (!f) return '';
+  const fast = f === '▲';
+  return `<span class="stn-flag ${fast ? 'fast' : 'up'}" title="${fast ? 'Un sensore sale in fretta' : 'Il livello sta salendo'}">${f}</span>`;
 }
 
 function setActiveMarker(id) {
@@ -5814,6 +5834,7 @@ async function loadStation(stn, options = false) {
       ensureStationBoundaryWaiting(stn.id, latestTs);
     }
 
+    updateStationTrend(stn, sensors);
     if (silent && !opts.waitForNewData) scheduleStaleRetry(stn, sensors);
 
     return { ok: true, hasNewData, latestTs };
@@ -5858,6 +5879,7 @@ async function loadStation(stn, options = false) {
             ensureStationBoundaryWaiting(stn.id, latestTs);
           }
 
+          updateStationTrend(stn, fallbackSensors);
           return { ok: true, hasNewData, latestTs };
         }
       } catch (_) { /* CSV fallback fallito */ }
@@ -5972,11 +5994,11 @@ function renderWindCombined(stn, sensor) {
   const avgVel  = velVals.length ? (velVals.reduce((a,b) => a+b, 0) / velVals.length).toFixed(1) : '—';
 
   const statHtml = `<div class="stat-row">
-    <div class="stat-card"><div class="val">${last ? last.val.toFixed(1) + ' ' + sensor.unitnm : '—'}</div><div class="lbl">Vel. attuale</div></div>
+    <div class="stat-card"><div class="val">${last ? last.val.toFixed(1) + ' ' + sensor.unitnm : '—'}${trendArrowHtml(sensor)}</div><div class="lbl">Vel. attuale</div></div>
     <div class="stat-card"><div class="val">${windDir(lastDir)}</div><div class="lbl">Prov. attuale</div></div>
     <div class="stat-card"><div class="val">${maxVel !== '—' ? maxVel + ' ' + sensor.unitnm : '—'}</div><div class="lbl">Max 48h</div></div>
     <div class="stat-card"><div class="val">${avgVel !== '—' ? avgVel + ' ' + sensor.unitnm : '—'}</div><div class="lbl">Media 48h</div></div>
-  </div>`;
+  </div>${trendNoteHtml(sensor)}`;
 
   const tableRows = velRows.map((r, i) => {
     const dv = dirMap[rowTime(r)];
@@ -6414,6 +6436,7 @@ document.getElementById('panel-body').innerHTML =
     <div class="stat-card"><div class="val" id="precip-acc-peak">—</div><div class="lbl">Picco 24h (${unit})</div></div>
     <div class="stat-card"><div class="val">${totalPeriod.toFixed(2)}</div><div class="lbl">Totale (${unit})</div></div>
   </div>
+  ${trendNoteHtml(sensor)}
   <small id="precip-acc-status" style="display:block;margin:10px 4px 0;color:#64748b;font-weight:600;">Calcolo accumulo 24h in background…</small>
   <div class="chart-box">${chartFullscreenBtnHtml()}<div class="chart-wrap"><canvas id="sensorChart"></canvas></div></div>
   <table class="data-table">
@@ -6561,6 +6584,84 @@ rows.slice().reverse().forEach((r, i, src) => {
   }, 0);
 }
 
+// ── TENDENZA DEI SENSORI ─────────────────────────────────────────────────────
+// Stesse regole di Trend.kt nell'APK: si confronta l'ultimo dato con quello di
+// un'ora prima (se ARPAV ne ha uno entro mezz'ora). Serve solo a mettere in
+// evidenza il dato: le notifiche restano decise dal server.
+const TREND_SALITA_ORARIA = { LIVIDRO: 0.15, PORTATA: 10, VENTO: 5, VVENTO: 5, TARIA: 5, TEMP: 5 };
+const TREND_PIOGGIA_ORARIA = 6;          // mm caduti nell'ultima ora: pioggia intensa
+const TREND_MAX_ETA_MS = 3 * 3600e3;     // dato più vecchio di così: niente tendenza
+const TREND_MAPPA_SALE = new Set(['LIVIDRO', 'PORTATA']); // ↗ sulla mappa solo per i corsi d'acqua
+const stationTrend = {};                 // id stazione → '▲' | '↗' | null
+
+function trendIsPrec(sensor) {
+  return String(sensor?.type || '').toUpperCase().startsWith('PREC') || /precipit/i.test(sensor?.paramnm || '');
+}
+
+// { dir: 1 | 0 | -1 | null, rapida: { delta, pioggia } | null }
+function trendInfo(sensor) {
+  const none = { dir: null, rapida: null };
+  if (!sensor?.rows?.length) return none;
+  const t = r => parseArpavDate(rowTime(r))?.getTime() ?? null;
+  const rows = sensor.rows.filter(r => Number.isFinite(r.val) && t(r) !== null); // dal più recente
+  const last = rows[0];
+  if (!last) return none;
+  const t0 = t(last);
+  // ARPAV usa l'ora solare (UTC+1) e parseArpavDate la legge come UTC
+  if (Date.now() + 3600e3 - t0 > TREND_MAX_ETA_MS) return none;
+  const oraPrima = t0 - 3600e3;
+  if (trendIsPrec(sensor)) {
+    const somma = rows.filter(r => t(r) > oraPrima).reduce((s, r) => s + r.val, 0);
+    return { dir: null, rapida: somma >= TREND_PIOGGIA_ORARIA ? { delta: somma, pioggia: true } : null };
+  }
+  const soglia = TREND_SALITA_ORARIA[String(sensor.type || '').toUpperCase()];
+  if (!soglia) return none;
+  const prima = rows.find(r => t(r) <= oraPrima);
+  if (!prima || oraPrima - t(prima) > 30 * 60e3) return none;
+  const delta = last.val - prima.val;
+  const stabile = soglia / 5;
+  return {
+    dir: delta >= stabile ? 1 : delta <= -stabile ? -1 : 0,
+    rapida: delta >= soglia ? { delta, pioggia: false } : null
+  };
+}
+
+function trendFmtDelta(sensor, d) {
+  const unit = sensor.unitnm || '';
+  if (unit === 'm') return `${Math.round(d * 100)} cm`;
+  return `${d.toFixed(1).replace('.', ',')} ${unit}`.trim();
+}
+
+function trendArrowHtml(sensor) {
+  const { dir, rapida } = trendInfo(sensor);
+  if (rapida && !rapida.pioggia) return '<span class="trend-ar fast" title="In rapida salita">▲</span>';
+  if (dir === 1) return '<span class="trend-ar up" title="In salita nell\'ultima ora">↗</span>';
+  if (dir === -1) return '<span class="trend-ar down" title="In calo nell\'ultima ora">↘</span>';
+  if (dir === 0) return '<span class="trend-ar flat" title="Stabile nell\'ultima ora">→</span>';
+  return '';
+}
+
+function trendNoteHtml(sensor) {
+  const { rapida } = trendInfo(sensor);
+  if (!rapida) return '';
+  return `<div class="trend-note">▲ ${rapida.pioggia
+    ? `Pioggia intensa: ${trendFmtDelta(sensor, rapida.delta)} nell'ultima ora`
+    : `In rapida salita: +${trendFmtDelta(sensor, rapida.delta)} in un'ora`}</div>`;
+}
+
+// Badge sul marker: ▲ se un sensore sale in fretta, ↗ se sale un corso d'acqua.
+function updateStationTrend(stn, sensors) {
+  let flag = null;
+  for (const s of mergeWindSensors(sensors || [])) {
+    const { dir, rapida } = trendInfo(s);
+    if (rapida) { flag = '▲'; break; }
+    if (dir === 1 && TREND_MAPPA_SALE.has(String(s.type || '').toUpperCase())) flag = '↗';
+  }
+  if (stationTrend[stn.id] === flag) return;
+  stationTrend[stn.id] = flag;
+  markerRefs[stn.id]?.setIcon(buildIcon(stn, currentId === stn.id));
+}
+
 function renderSensor(stn, sensor) {
   const renderToken = ++currentRenderToken;
   if (sensor.isWindCombined) { renderWindCombined(stn, sensor); return; }
@@ -6618,11 +6719,12 @@ function renderSensor(stn, sensor) {
 
   document.getElementById('panel-body').innerHTML =
     `<div class="stat-row">
-      <div class="stat-card"><div class=\"val\">${last !== null ? last.toFixed(3) : '—'}</div><div class="lbl">Ultimo (${unit})</div></div>
+      <div class="stat-card"><div class="val">${last !== null ? last.toFixed(3) : '—'}${trendArrowHtml(sensor)}</div><div class="lbl">Ultimo (${unit})</div></div>
       <div class="stat-card"><div class="val">${minV}</div><div class="lbl">Min (${unit})</div></div>
       <div class="stat-card"><div class="val">${maxV}</div><div class="lbl">Max (${unit})</div></div>
       <div class="stat-card"><div class="val">${avg}</div><div class="lbl">Media (${unit})</div></div>
     </div>
+    ${trendNoteHtml(sensor)}
     ${legendHtml}
     <div class="chart-box">${chartFullscreenBtnHtml()}<div class="chart-wrap"><canvas id="sensorChart"></canvas></div></div>
     <table class="data-table">
