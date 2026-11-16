@@ -2,7 +2,7 @@
 // modifica index.html (o altri asset), anche se sw.js non cambia altrimenti.
 // È l'unico modo per cui il browser rileva una nuova versione disponibile e
 // mostra il badge "Aggiornamento disponibile" nell'app.
-const APP_VERSION = '2026-11-03-8';
+const APP_VERSION = '2026-11-16-1';
 
 // Cache dedicata alle icone usate dalle notifiche: le pre-carichiamo così
 // sono sempre disponibili anche se la rete è debole/assente nel momento
@@ -92,26 +92,85 @@ self.addEventListener('push', event => {
     data = { title: 'Nuova Allerta', body: event.data?.text() || '' };
   }
 
-  const iconUrl = new URL('icon-192.png', self.registration.scope).href;
-  const badgeUrl = new URL('badge-96.png', self.registration.scope).href;
-  const title = data.title || 'Nuova Allerta';
-  const options = {
-    body: data.body || '',
-    tag: data.tag || 'arpav',
-    renotify: data.renotify || false,
-    icon: iconUrl,
-    badge: badgeUrl,
-    vibrate: [200, 100, 200],
-    data: { url: data.url || '/CastelSafe/' }
-  };
-
   event.waitUntil(
     Promise.all([
-      self.registration.showNotification(title, options),
+      mostraNotifica(data),
       saveAndBroadcastNotification(data)
     ])
   );
 });
+
+// ── Preferenze delle notifiche ───────────────────────────────────────────────
+// Scritte da index.html ("Personalizza notifiche") in IndexedDB. Il server
+// filtra già le voci spente ("No"); qui si decide solo se la notifica suona
+// o arriva muta. Default e chiavi devono restare allineati a index.html
+// (npDefault) e al server (voce:LIVELLO nel payload).
+const PREFS_DB = 'CastelSafePrefs';
+
+function readNotifPrefs() {
+  const read = new Promise(resolve => {
+    try {
+      const req = indexedDB.open(PREFS_DB, 1);
+      req.onupgradeneeded = e => e.target.result.createObjectStore('kv');
+      req.onsuccess = e => {
+        const db = e.target.result;
+        try {
+          const g = db.transaction('kv', 'readonly').objectStore('kv').get('notifPrefs');
+          g.onsuccess = () => { resolve(g.result || null); db.close(); };
+          g.onerror = () => { resolve(null); db.close(); };
+        } catch (_) { resolve(null); db.close(); }
+      };
+      req.onerror = () => resolve(null);
+      req.onblocked = () => resolve(null);
+    } catch (_) { resolve(null); }
+  });
+  // Una push non deve mai restare appesa a IndexedDB: in caso di problemi
+  // si mostra comunque la notifica con i default.
+  const timeout = new Promise(resolve => setTimeout(() => resolve(null), 1500));
+  return Promise.race([read, timeout]);
+}
+
+function notifDefaultModo(voce, livello) {
+  return (voce === 'avvisi' || livello === 'VERDE') ? 'SILENZIOSA' : 'SUONO';
+}
+
+function inFascia(da, a, d = new Date()) {
+  const m = d.getHours() * 60 + d.getMinutes();
+  return da <= a ? (m >= da && m < a) : (m >= da || m < a);
+}
+
+// 'SUONO' oppure muta. Una push senza voce/livello (server vecchio) suona come
+// sempre; una voce spenta ("No") che arriva comunque (preferenze non ancora
+// sincronizzate) si mostra muta: il browser obbliga a mostrarla.
+function notifModoEffettivo(prefs, voce, livello) {
+  if (!voce || !livello) return 'SUONO';
+  const p = prefs || {};
+  const m = (p.modi && p.modi[voce + ':' + livello]) || notifDefaultModo(voce, livello);
+  if (m !== 'SUONO') return 'SILENZIOSA';
+  if (p.quiete && inFascia(p.quieteDa ?? 22 * 60, p.quieteA ?? 7 * 60)) {
+    const rossoPassa = livello === 'ROSSO' && p.rossoSempre !== false;
+    if (!rossoPassa) return 'SILENZIOSA';
+  }
+  return 'SUONO';
+}
+
+async function mostraNotifica(data) {
+  const prefs = await readNotifPrefs();
+  const modo = notifModoEffettivo(prefs, data.voce, data.livello);
+  const options = {
+    body: data.body || '',
+    tag: data.tag || 'arpav',
+    renotify: data.renotify || false,
+    icon: new URL('icon-192.png', self.registration.scope).href,
+    badge: new URL('badge-96.png', self.registration.scope).href,
+    data: { url: data.url || '/CastelSafe/' }
+  };
+  // silent e vibrate insieme fanno fallire showNotification (TypeError):
+  // si imposta l'uno o l'altro, mai entrambi.
+  if (modo === 'SUONO') options.vibrate = [200, 100, 200];
+  else options.silent = true;
+  return self.registration.showNotification(data.title || 'Nuova Allerta', options);
+}
 
 // Click sulla notifica: apre/focus l'app e triggera reload chiusure
 self.addEventListener('notificationclick', event => {
@@ -213,6 +272,12 @@ self.addEventListener('message', event => {
   if (event.data?.type === 'SKIP_WAITING') {
     self.skipWaiting();
   }
+  // Pulsante "Prova" di "Personalizza notifiche": stessa strada di una push
+  // vera, ma senza finire nella cronologia delle notifiche.
+  if (event.data?.type === 'TEST_NOTIFICATION') {
+    const { voce, livello, title, body } = event.data;
+    event.waitUntil(mostraNotifica({ title, body, voce, livello, tag: 'prova-' + voce, renotify: true }));
+  }
 });
 
 // Il browser può invalidare/ruotare la subscription push in autonomia
@@ -234,13 +299,18 @@ self.addEventListener('pushsubscriptionchange', event => {
     self.registration.pushManager.subscribe({
       userVisibleOnly: true,
       applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC)
-    }).then(sub =>
-      fetch(API_BASE + '/api/subscribe', {
+    }).then(async sub => {
+      // Endpoint nuovo = iscritto nuovo per il server: senza prefs
+      // ripartirebbe con tutte le notifiche attive.
+      const body = sub.toJSON();
+      const prefs = await readNotifPrefs();
+      if (prefs && Array.isArray(prefs.off)) body.prefs = { v: 1, off: prefs.off };
+      return fetch(API_BASE + '/api/subscribe', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(sub),
+        body: JSON.stringify(body),
         mode: 'cors'
-      })
-    ).catch(e => console.error('Ri-subscribe fallita:', e))
+      });
+    }).catch(e => console.error('Ri-subscribe fallita:', e))
   );
 });

@@ -692,6 +692,63 @@
 	  transform: scale(0.98);
 	}
 
+	/* ── PREFERENZE NOTIFICHE ── */
+	.btn-notif-prefs {
+	  width: 100%; padding: 12px; margin: -8px 0 20px;
+	  background: #fff; color: var(--primary); border: 1.5px solid var(--primary);
+	  border-radius: var(--radius-md); font-weight: 700; font-size: 0.88rem;
+	  cursor: pointer; font-family: inherit;
+	}
+	#notif-prefs-modal { z-index: 10001; }
+	.np-box { max-width: 560px; }
+	.np-legend { display: grid; gap: 6px; margin: 4px 0 4px; }
+	.np-legend-row { display: flex; align-items: center; gap: 8px; font-size: 0.8rem; color: var(--text-muted); }
+	.np-pill { display: inline-block; min-width: 44px; text-align: center; font-size: 0.7rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; line-height: 1.5; white-space: nowrap; font-style: normal; }
+	.np-pill.m-NO { background: #e2e8f0; color: #475569; }
+	.np-pill.m-SILENZIOSA { background: #e0e7ff; color: #3730a3; }
+	.np-pill.m-SUONO { background: var(--primary-light); color: var(--primary); }
+	.np-note { font-size: 0.75rem; color: var(--text-muted); margin-top: 8px; line-height: 1.5; }
+	.np-status { font-size: 0.8rem; padding: 8px 12px; border-radius: 10px; background: #f1f5f9; color: var(--text-muted); margin-top: 10px; line-height: 1.45; }
+	.np-status:empty { display: none; }
+	.np-status.ok { background: #dcfce7; color: #166534; }
+	.np-status.warn { background: #fef3c7; color: #92400e; }
+	.np-status.err { background: #fee2e2; color: #991b1b; }
+	.np-section { font-size: 0.72rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); margin: 20px 0 8px; }
+	.np-card { border: 1px solid #e2e8f0; border-radius: var(--radius-md); background: #fff; overflow: hidden; }
+	.np-card + .np-card { margin-top: 8px; }
+	.np-card-head { padding: 12px 14px 2px; }
+	.np-card-title { font-weight: 700; font-size: 0.9rem; color: var(--text-main); }
+	.np-card-sub { font-size: 0.75rem; color: var(--text-muted); line-height: 1.4; }
+	.np-voce + .np-voce, .np-single + .np-single { border-top: 1px solid #f1f5f9; }
+	.np-voce > summary { list-style: none; cursor: pointer; padding: 10px 14px; display: flex; align-items: center; gap: 8px; }
+	.np-voce > summary::-webkit-details-marker { display: none; }
+	.np-voce-main { flex: 1; min-width: 0; }
+	.np-voce-title { font-size: 0.88rem; color: var(--text-main); font-weight: 600; }
+	.np-pills { display: flex; flex-wrap: wrap; gap: 4px 8px; margin-top: 5px; }
+	.np-pills > span { display: inline-flex; align-items: center; gap: 3px; }
+	.np-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; display: inline-block; }
+	.np-chevron { color: var(--text-muted); flex-shrink: 0; transition: transform 0.2s; }
+	.np-voce[open] .np-chevron { transform: rotate(90deg); }
+	.np-levels { padding: 0 14px 12px; }
+	.np-single { padding: 12px 14px; }
+	.np-level { margin-top: 10px; }
+	.np-level-label { display: flex; align-items: center; gap: 8px; font-size: 0.82rem; font-weight: 600; color: var(--text-main); margin-bottom: 5px; }
+	.np-seg { display: flex; border: 1px solid #cbd5e1; border-radius: 10px; overflow: hidden; }
+	.np-seg button { flex: 1; min-height: 38px; border: none; background: #fff; color: var(--text-main); font-size: 0.82rem; font-weight: 600; cursor: pointer; font-family: inherit; }
+	.np-seg button + button { border-left: 1px solid #cbd5e1; }
+	.np-seg button[aria-pressed="true"] { background: var(--primary); color: #fff; }
+	.np-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+	.np-btn { border: 1px solid #cbd5e1; background: #fff; color: var(--text-main); border-radius: 999px; padding: 7px 12px; font-size: 0.78rem; font-weight: 600; cursor: pointer; font-family: inherit; min-height: 34px; }
+	.np-btn:disabled { opacity: 0.45; cursor: default; }
+	.np-btn.np-primary { border-color: var(--primary); color: var(--primary); }
+	.np-row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; cursor: pointer; }
+	.np-row + .np-row, .np-times + .np-row { border-top: 1px solid #f1f5f9; }
+	.np-row-text { flex: 1; min-width: 0; }
+	.np-row input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--primary); flex-shrink: 0; cursor: pointer; }
+	.np-times { display: flex; gap: 12px; padding: 0 14px 12px; flex-wrap: wrap; }
+	.np-times label { font-size: 0.8rem; color: var(--text-muted); display: flex; align-items: center; gap: 6px; }
+	.np-times input { font: inherit; font-size: 0.85rem; padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 8px; color: var(--text-main); background: #fff; }
+
 	.close-side-panel {
 	  background: rgba(255,255,255,.15);
 	  border: none;
@@ -2190,6 +2247,22 @@
 })();
 </script>
 
+<div id="notif-prefs-modal" class="modal-overlay" onclick="if(event.target===this)closeNotifPrefs()">
+  <div class="modal-box np-box" role="dialog" aria-modal="true" aria-labelledby="np-title">
+    <button class="modal-close-btn" onclick="closeNotifPrefs()" title="Chiudi" aria-label="Chiudi">✕</button>
+    <h2 id="np-title">Personalizza notifiche</h2>
+    <p>Per ogni voce e ogni livello scegli come vuoi essere avvisato. Tocca una voce per modificarla.</p>
+    <div class="np-legend">
+      <div class="np-legend-row"><i class="np-pill m-NO">No</i>Nessuna notifica, nemmeno nell'elenco</div>
+      <div class="np-legend-row"><i class="np-pill m-SILENZIOSA">Muta</i>Arriva senza suono né vibrazione</div>
+      <div class="np-legend-row"><i class="np-pill m-SUONO">Suono</i>Con suono e vibrazione</div>
+    </div>
+    <div class="np-note">Su iPhone suono e vibrazione dipendono anche dalle impostazioni di iOS, che potrebbero non rispettare «Muta».</div>
+    <div id="np-status" class="np-status" role="status" aria-live="polite"></div>
+    <div id="np-content"></div>
+  </div>
+</div>
+
 <div id="info-modal" class="modal-overlay" onclick="if(event.target===this)this.classList.remove('open')">
   <div id="info-box" class="modal-box">
     <button class="modal-close-btn" onclick="document.getElementById('info-modal').classList.remove('open')" title="Chiudi" aria-label="Chiudi">✕</button>
@@ -2537,6 +2610,9 @@
   <div class="side-panel-body">
     <button id="btn-subscribe-main" onclick="subscribeUser()" class="btn-rect-rounded">
       Attiva Notifiche Push
+    </button>
+    <button id="btn-notif-prefs" onclick="openNotifPrefs()" class="btn-notif-prefs">
+      Personalizza notifiche
     </button>
     <div class="notifications-list">
 	   <p class="notification-placeholder">Nessuna notifica recente</p>
@@ -6986,7 +7062,7 @@ async function subscribeUser() {
     const response = await apiFetch('/api/subscribe', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(sub)
+      body: await npSubscribeBody(sub)
     });
     
     if (!response.ok) throw new Error(`Server ${response.status}`);
@@ -7036,15 +7112,380 @@ async function refreshPushSubscriptionSilently() {
       });
     }
 
+    // Le preferenze viaggiano sempre con la subscription: se l'ultimo invio
+    // dalla schermata "Personalizza notifiche" era fallito (rete assente),
+    // qui il server si riallinea alla prossima apertura dell'app.
     await apiFetch('/api/subscribe', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(sub)
+      body: await npSubscribeBody(sub)
     });
     console.log('Push subscription rinnovata silenziosamente');
   } catch (err) {
     console.error('Refresh silenzioso subscription fallito:', err);
   }
+}
+
+// ── PREFERENZE DELLE NOTIFICHE ───────────────────────────────────────────────
+// Stessa struttura dell'app Android (CastelSafe-APK, Notifier.kt): per ogni
+// voce (allerta, ogni sensore di ogni stazione, avvisi, comunicazioni) e per
+// ogni livello si sceglie un modo. Chi applica cosa:
+//  - "No" lo applica il SERVER, che non invia proprio la push (prefs.off in
+//    /api/subscribe). Il client non può scartarla: con userVisibleOnly il
+//    browser obbliga a mostrare una notifica per ogni push ricevuta.
+//  - "Muta" / "Suono" e le ore di quiete li applica sw.js al momento della push.
+// Le preferenze stanno in IndexedDB (non localStorage) perché il service
+// worker deve poterle leggere. Default e chiavi devono restare allineati a
+// sw.js (npDefault ↔ notifDefaultModo) e al server (voce:LIVELLO).
+const NP_DB = 'CastelSafePrefs';
+const NP_LIVELLI4 = ['ROSSO', 'ARANCIONE', 'GIALLO', 'VERDE'];
+const NP_COLORI = { ROSSO: '#dc2626', ARANCIONE: '#ea580c', GIALLO: '#ca8a04', VERDE: '#16a34a' };
+const NP_MODI = { NO: 'No', SILENZIOSA: 'Muta', SUONO: 'Suono' };
+const NP_SENSORI_LABEL = {
+  PREC: 'Precipitazione', LIVIDRO: 'Livello idrometrico', PORTATA: 'Portata',
+  VVENTO: 'Velocità vento', TEMP: 'Temperatura aria', RADSOL: 'Radiazione solare',
+  PRECCUM24: 'Pioggia ultime 24h', PRECCUM24_DRY: 'Pioggia 24h corretta'
+};
+// Sensori per cui il server manda notifiche di soglia (SENSOR_RULES), con le
+// soglie gialla/arancione/rossa: servono solo per le etichette.
+const NP_STAZIONI = [
+  { id: '0292', nome: 'Muson dei Sassi', sub: 'Castelfranco Veneto', soglie: {
+    LIVIDRO: [1.8, 2.5, 2.9], PORTATA: [50, 70, 100], PREC: [50, 70, 100],
+    PRECCUM24: [50, 100, 150], PRECCUM24_DRY: [50, 100, 150] } },
+  { id: '0653', nome: 'Avenale', sub: 'Castelfranco Veneto', soglie: {
+    LIVIDRO: [1.5, 1.8, 2.1] } },
+  { id: '0102', nome: 'Castelfranco Veneto', sub: 'Stazione meteorologica', soglie: {
+    PREC: [50, 70, 100], PRECCUM24: [50, 100, 150], PRECCUM24_DRY: [50, 100, 150],
+    VVENTO: [11, 15, 20], TEMP: [33, 36, 39], RADSOL: [1500, 2000, 2500] } }
+];
+const NP_VOCE_ALLERTA = { key: 'allerta', titolo: 'Allerta meteo', livelli: NP_LIVELLI4 };
+const NP_VOCE_AVVISI = { key: 'avvisi', titolo: 'Avvisi e chiusure', sub: 'Chiusure di strade e aree, divieti e pericoli', livelli: ['NESSUNO'] };
+const NP_VOCE_COMUNICAZIONI = { key: 'comunicazioni', titolo: 'Comunicazioni', sub: 'Messaggi della Protezione Civile e report dei sensori', livelli: ['NESSUNO'] };
+const NP_VOCI_SENSORI = NP_STAZIONI.flatMap(st => Object.keys(st.soglie).map(t => ({
+  key: `sens_${st.id}_${t}`, titolo: NP_SENSORI_LABEL[t] || t, livelli: NP_LIVELLI4, stazione: st.id, soglie: st.soglie[t]
+})));
+const NP_TUTTE = [NP_VOCE_ALLERTA, ...NP_VOCI_SENSORI, NP_VOCE_AVVISI, NP_VOCE_COMUNICAZIONI];
+
+let npPrefs = null;
+let npLoadOk = false;
+let npSyncTimer = null;
+let npEventsReady = false;
+
+// Come l'APK: rientri, fine allerta e chiusure arrivano muti, il resto con suono.
+function npDefault(voceKey, livello) {
+  return (voceKey === 'avvisi' || livello === 'VERDE') ? 'SILENZIOSA' : 'SUONO';
+}
+function npModo(v, l) {
+  return npPrefs.modi[`${v.key}:${l}`] || npDefault(v.key, l);
+}
+function npSetModo(v, l, m) {
+  if (!NP_MODI[m]) return;
+  const k = `${v.key}:${l}`;
+  if (m === npDefault(v.key, l)) delete npPrefs.modi[k]; else npPrefs.modi[k] = m;
+}
+
+function npDb() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(NP_DB, 1);
+    req.onupgradeneeded = e => e.target.result.createObjectStore('kv');
+    req.onsuccess = e => resolve(e.target.result);
+    req.onerror = () => reject(req.error);
+    req.onblocked = () => reject(new Error('IndexedDB bloccato'));
+  });
+}
+
+async function npLoad() {
+  if (npPrefs) return npPrefs;
+  let saved = null;
+  try {
+    const db = await npDb();
+    saved = await new Promise(resolve => {
+      const g = db.transaction('kv', 'readonly').objectStore('kv').get('notifPrefs');
+      g.onsuccess = () => resolve(g.result || null);
+      g.onerror = () => resolve(null);
+    });
+    db.close();
+    npLoadOk = true;
+  } catch (e) {
+    console.error('Lettura preferenze notifiche fallita:', e);
+  }
+  npPrefs = {
+    v: 1, modi: {}, quiete: false, quieteDa: 22 * 60, quieteA: 7 * 60, rossoSempre: true, off: [],
+    ...(saved && typeof saved === 'object' ? saved : {})
+  };
+  if (!npPrefs.modi || typeof npPrefs.modi !== 'object') npPrefs.modi = {};
+  return npPrefs;
+}
+
+async function npSave() {
+  npPrefs.off = NP_TUTTE.flatMap(v => v.livelli.filter(l => npModo(v, l) === 'NO').map(l => `${v.key}:${l}`));
+  try {
+    const db = await npDb();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('kv', 'readwrite');
+      tx.objectStore('kv').put(npPrefs, 'notifPrefs');
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+    npLoadOk = true;
+  } catch (e) {
+    console.error('Salvataggio preferenze notifiche fallito:', e);
+    npSetStatus('err', 'Impossibile salvare le preferenze su questo dispositivo (navigazione privata?).');
+  }
+}
+
+// Body per /api/subscribe: subscription + elenco delle voci spente. Se le
+// preferenze non si sono potute leggere, prefs si omette: il server conserva
+// quelle che ha, invece di azzerarle con un elenco vuoto.
+async function npSubscribeBody(sub) {
+  await npLoad();
+  const body = sub.toJSON();
+  if (npLoadOk) body.prefs = { v: 1, off: npPrefs.off || [] };
+  return JSON.stringify(body);
+}
+
+function npSetStatus(kind, text) {
+  const el = document.getElementById('np-status');
+  if (!el) return;
+  el.className = 'np-status' + (kind ? ' ' + kind : '');
+  el.textContent = text || '';
+}
+
+function npStatusIniziale() {
+  if (!SUPPORTS_PUSH) {
+    npSetStatus('warn', 'Le notifiche non sono disponibili su questo dispositivo: le scelte non avranno effetto.');
+  } else if (IS_IOS && !IS_STANDALONE) {
+    npSetStatus('warn', 'Su iPhone le notifiche funzionano solo dall\'app aggiunta alla schermata Home. Le scelte vengono salvate e si applicano quando le attivi.');
+  } else if (!('Notification' in window) || Notification.permission !== 'granted') {
+    npSetStatus('warn', 'Le notifiche non sono ancora attive. Le scelte vengono salvate e si applicano quando le attivi.');
+  } else {
+    npSetStatus('', '');
+  }
+}
+
+function npScheduleSync() {
+  clearTimeout(npSyncTimer);
+  npSyncTimer = setTimeout(npSync, 700);
+}
+
+async function npSync() {
+  if (!SUPPORTS_PUSH || !('Notification' in window) || Notification.permission !== 'granted') {
+    npStatusIniziale();
+    return;
+  }
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.getSubscription();
+    if (!sub) {
+      npSetStatus('warn', 'Scelte salvate su questo dispositivo. Attiva le notifiche per applicarle.');
+      return;
+    }
+    npSetStatus('', 'Salvataggio…');
+    const r = await apiFetch('/api/subscribe', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: await npSubscribeBody(sub)
+    });
+    if (!r.ok) throw new Error('Server ' + r.status);
+    npSetStatus('ok', 'Preferenze salvate.');
+  } catch (e) {
+    console.error('Invio preferenze notifiche fallito:', e);
+    npSetStatus('err', 'Scelte salvate su questo dispositivo, ma il server non ha risposto. Verranno inviate alla prossima apertura dell\'app.');
+  }
+}
+
+function npEtichetta(v, l) {
+  if (v.key === 'allerta') {
+    return { ROSSO: 'Allerta rossa', ARANCIONE: 'Allerta arancione', GIALLO: 'Allerta gialla', VERDE: 'Nessuna allerta o fine allerta' }[l];
+  }
+  if (v.stazione) {
+    if (l === 'VERDE') return 'Rientro o abbassamento';
+    const i = { GIALLO: 0, ARANCIONE: 1, ROSSO: 2 }[l];
+    const nome = { GIALLO: 'gialla', ARANCIONE: 'arancione', ROSSO: 'rossa' }[l];
+    return `Soglia ${nome} (≥ ${String(v.soglie[i]).replace('.', ',')})`;
+  }
+  return v.key === 'avvisi' ? 'Ogni nuova chiusura o divieto' : 'Ogni messaggio';
+}
+
+function npDot(l) {
+  return l === 'NESSUNO' ? '' : `<i class="np-dot" style="background:${NP_COLORI[l]}" aria-hidden="true"></i>`;
+}
+
+function npPillsHtml(v) {
+  return v.livelli.map(l => {
+    const m = npModo(v, l);
+    return `<span>${npDot(l)}<i class="np-pill m-${m}">${NP_MODI[m]}</i></span>`;
+  }).join('');
+}
+
+function npSegHtml(v, l) {
+  const cur = npModo(v, l);
+  return `<div class="np-seg" role="group" aria-label="${npEtichetta(v, l)}">` +
+    Object.keys(NP_MODI).map(m =>
+      `<button type="button" data-voce="${v.key}" data-livello="${l}" data-modo="${m}" aria-pressed="${cur === m}">${NP_MODI[m]}</button>`
+    ).join('') + '</div>';
+}
+
+function npLevelsHtml(v) {
+  return v.livelli.map(l =>
+    `<div class="np-level"><div class="np-level-label">${npDot(l)}${npEtichetta(v, l)}</div>${npSegHtml(v, l)}</div>`
+  ).join('');
+}
+
+function npProvaBtn(v) {
+  return `<button type="button" class="np-btn np-primary" data-azione="prova" data-voce="${v.key}">Prova</button>`;
+}
+
+function npVoceHtml(v, open) {
+  const azioni = [
+    `<button type="button" class="np-btn" data-azione="suono" data-voce="${v.key}">Tutto con suono</button>`,
+    `<button type="button" class="np-btn" data-azione="spegni" data-voce="${v.key}">Disattiva tutto</button>`
+  ];
+  if (v.stazione) {
+    if (NP_VOCI_SENSORI.some(x => x.stazione === v.stazione && x.key !== v.key)) {
+      azioni.push(`<button type="button" class="np-btn" data-azione="stazione" data-voce="${v.key}">Uguale per la stazione</button>`);
+    }
+    azioni.push(`<button type="button" class="np-btn" data-azione="tutti" data-voce="${v.key}">Uguale per tutti i sensori</button>`);
+  }
+  azioni.push(npProvaBtn(v));
+  return `<details class="np-voce" data-key="${v.key}"${open ? ' open' : ''}>
+    <summary><div class="np-voce-main"><div class="np-voce-title">${v.titolo}</div><div class="np-pills">${npPillsHtml(v)}</div></div>
+      <svg class="np-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 6 15 12 9 18"></polyline></svg></summary>
+    <div class="np-levels">${npLevelsHtml(v)}<div class="np-actions">${azioni.join('')}</div></div>
+  </details>`;
+}
+
+function npSingleHtml(v) {
+  return `<div class="np-single" data-key="${v.key}">
+    <div class="np-voce-title">${v.titolo}</div><div class="np-card-sub">${v.sub}</div>
+    <div class="np-level">${npSegHtml(v, 'NESSUNO')}</div>
+    <div class="np-actions">${npProvaBtn(v)}</div>
+  </div>`;
+}
+
+function npHm(min) {
+  return String(Math.floor(min / 60)).padStart(2, '0') + ':' + String(min % 60).padStart(2, '0');
+}
+
+function npRender() {
+  const box = document.getElementById('np-content');
+  const open = new Set([...box.querySelectorAll('details[open]')].map(d => d.dataset.key));
+  let h = '<div class="np-section">Allerta meteo</div>';
+  h += `<div class="np-card"><div class="np-card-head"><div class="np-card-sub">Bollettino della Protezione Civile del Veneto, zona E1</div></div>${npVoceHtml(NP_VOCE_ALLERTA, open.has('allerta'))}</div>`;
+  h += '<div class="np-section">Sensori ARPAV</div>';
+  NP_STAZIONI.forEach(st => {
+    h += `<div class="np-card"><div class="np-card-head"><div class="np-card-title">${st.nome}</div><div class="np-card-sub">${st.sub}</div></div>` +
+      NP_VOCI_SENSORI.filter(v => v.stazione === st.id).map(v => npVoceHtml(v, open.has(v.key))).join('') + '</div>';
+  });
+  h += '<div class="np-section">Avvisi e comunicazioni</div>';
+  h += `<div class="np-card">${npSingleHtml(NP_VOCE_AVVISI)}${npSingleHtml(NP_VOCE_COMUNICAZIONI)}</div>`;
+  h += '<div class="np-section">Ore di quiete</div><div class="np-card">';
+  h += `<label class="np-row"><div class="np-row-text"><div class="np-voce-title">Ore di quiete</div><div class="np-card-sub">In questa fascia le notifiche con suono arrivano in silenzio.</div></div><input type="checkbox" id="np-quiete"${npPrefs.quiete ? ' checked' : ''}></label>`;
+  if (npPrefs.quiete) {
+    h += `<div class="np-times"><label>Dalle <input type="time" id="np-quiete-da" value="${npHm(npPrefs.quieteDa)}"></label><label>Alle <input type="time" id="np-quiete-a" value="${npHm(npPrefs.quieteA)}"></label></div>`;
+    h += `<label class="np-row"><div class="np-row-text"><div class="np-voce-title">Il livello rosso suona comunque</div><div class="np-card-sub">Allerta rossa e sensori oltre la soglia rossa suonano anche nelle ore di quiete.</div></div><input type="checkbox" id="np-rosso"${npPrefs.rossoSempre ? ' checked' : ''}></label>`;
+  }
+  h += '</div>';
+  box.innerHTML = h;
+  npAggiornaProva();
+}
+
+// Aggiorna solo la voce toccata, senza ridisegnare tutto (mantiene il focus).
+function npAggiornaVoce(v) {
+  const el = document.querySelector(`#np-content [data-key="${v.key}"]`);
+  if (!el) return;
+  const pills = el.querySelector('.np-pills');
+  if (pills) pills.innerHTML = npPillsHtml(v);
+  el.querySelectorAll('.np-seg button').forEach(b => b.setAttribute('aria-pressed', String(npModo(v, b.dataset.livello) === b.dataset.modo)));
+  npAggiornaProva();
+}
+
+// "Prova" ha senso solo con il permesso concesso e almeno un livello non spento.
+function npAggiornaProva() {
+  const granted = SUPPORTS_PUSH && ('Notification' in window) && Notification.permission === 'granted';
+  document.querySelectorAll('#np-content [data-azione="prova"]').forEach(b => {
+    const v = NP_TUTTE.find(x => x.key === b.dataset.voce);
+    b.disabled = !granted || !v.livelli.some(l => npModo(v, l) !== 'NO');
+    b.title = granted ? '' : 'Attiva prima le notifiche';
+  });
+}
+
+// La prova passa dal service worker, così segue esattamente la stessa logica
+// (muta/suono, ore di quiete) di una notifica vera.
+async function npProva(v) {
+  const l = v.livelli.find(x => npModo(v, x) !== 'NO');
+  if (!l) return;
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    (reg.active || navigator.serviceWorker.controller)?.postMessage({
+      type: 'TEST_NOTIFICATION', voce: v.key, livello: l,
+      title: `Prova: ${v.titolo}`,
+      body: `${npEtichetta(v, l)}: le notifiche di questo tipo arriveranno così.`
+    });
+  } catch (e) {
+    console.error('Notifica di prova fallita:', e);
+  }
+}
+
+async function npCommit(sync) {
+  await npSave();
+  if (sync) npScheduleSync();
+}
+
+function npInitEvents() {
+  if (npEventsReady) return;
+  npEventsReady = true;
+  const box = document.getElementById('np-content');
+  box.addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    const v = NP_TUTTE.find(x => x.key === b.dataset.voce);
+    if (!v) return;
+    if (b.dataset.modo) {
+      npSetModo(v, b.dataset.livello, b.dataset.modo);
+      npAggiornaVoce(v);
+      npCommit(true);
+      return;
+    }
+    switch (b.dataset.azione) {
+      case 'prova': npProva(v); return;
+      case 'suono': v.livelli.forEach(l => npSetModo(v, l, l === 'VERDE' ? 'SILENZIOSA' : 'SUONO')); break;
+      case 'spegni': v.livelli.forEach(l => npSetModo(v, l, 'NO')); break;
+      case 'stazione':
+      case 'tutti':
+        NP_VOCI_SENSORI
+          .filter(x => x.key !== v.key && (b.dataset.azione === 'tutti' || x.stazione === v.stazione))
+          .forEach(dest => v.livelli.forEach(l => npSetModo(dest, l, npModo(v, l))));
+        break;
+      default: return;
+    }
+    npRender();
+    npCommit(true);
+  });
+  // Le ore di quiete le applica solo il service worker: niente invio al server.
+  box.addEventListener('change', e => {
+    const t = e.target;
+    const min = s => { const [h, m] = s.split(':').map(Number); return h * 60 + m; };
+    if (t.id === 'np-quiete') { npPrefs.quiete = t.checked; npRender(); }
+    else if (t.id === 'np-rosso') npPrefs.rossoSempre = t.checked;
+    else if (t.id === 'np-quiete-da' && t.value) npPrefs.quieteDa = min(t.value);
+    else if (t.id === 'np-quiete-a' && t.value) npPrefs.quieteA = min(t.value);
+    else return;
+    npCommit(false);
+  });
+}
+
+async function openNotifPrefs() {
+  await npLoad();
+  npInitEvents();
+  npRender();
+  npStatusIniziale();
+  document.getElementById('notif-prefs-modal').classList.add('open');
+}
+
+function closeNotifPrefs() {
+  document.getElementById('notif-prefs-modal').classList.remove('open');
 }
 
 // ── INIT ──────────────────────────────────────────────────────────────────────
