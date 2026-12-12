@@ -511,6 +511,7 @@
           </div>
           <div class="row"><div><label>Data inizio</label><input id="startDate" type="date" /></div><div><label>Ora inizio</label><input id="startTime" type="time" /></div></div>
           <div class="row"><div><label>Data fine</label><input id="endDate" type="date" /></div><div><label>Ora fine</label><input id="endTime" type="time" /></div></div>
+          <label style="display:flex;align-items:center;gap:8px;margin:0;cursor:pointer;"><input id="silentClosure" type="checkbox" style="width:auto;margin:0;" />Non inviare la notifica push (la chiusura compare solo sulla mappa)</label>
           <div id="state"></div>
         </div>
         <div class="form-actions">
@@ -1419,6 +1420,7 @@ document.getElementById('saveBtn').onclick = async () => {
         startTime,
         endTime,
         osmNames,
+        silent: document.getElementById('silentClosure').checked,
         updatedAt: new Date().toISOString()
       }
     });
@@ -1429,6 +1431,7 @@ document.getElementById('saveBtn').onclick = async () => {
 
     document.getElementById('title').value = '';
     document.getElementById('description').value = '';
+    document.getElementById('silentClosure').checked = false;
 
     setMode(false);
 
