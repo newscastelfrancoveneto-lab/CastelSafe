@@ -4365,8 +4365,10 @@ function escapeHtml(text) {
 function closureAlertPopupHtml(properties = {}) {
   const title = escapeHtml(properties.title || 'Avviso viabilità');
   const description = escapeHtml(properties.description || 'Nessuna descrizione disponibile.');
-  const startDate = escapeHtml(properties.startDate || '-');
-  const endDate = escapeHtml(properties.endDate || '-');
+  // "2026-12-12" -> "12/12/2026"; un valore in altro formato resta com'è.
+  const itDate = (v) => String(v || '-').replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$3/$2/$1');
+  const startDate = escapeHtml(itDate(properties.startDate));
+  const endDate = escapeHtml(itDate(properties.endDate));
   const startTime = escapeHtml(properties.startTime || '--:--');
   const endTime = escapeHtml(properties.endTime || '--:--');
   const status = getClosureAlertStatus(properties);
