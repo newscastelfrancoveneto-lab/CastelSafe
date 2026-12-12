@@ -1298,11 +1298,13 @@ function selectNearestFeatureByClick(latlng) { if (!isEditingMode) return; const
 // si aggiungono i nuovi elementi e si ristila solo quello cliccato.
 const osmLayerById = new Map();
 // Filtro per tipologia: gli elementi delle categorie spente non si disegnano e non si selezionano col clic.
-const OSM_CATEGORIES = { strade:'Strade', aree:'Aree', edifici:'Edifici', altro:"Altro (corsi d'acqua, punti)" };
-const hiddenOsmCategories = new Set();
-function osmCategory(p = {}) { if (p.building) return 'edifici'; if (p._osmType === 'way' && p.highway) return 'strade'; if (p._osmType === 'way' && (p.landuse || p.leisure || p.amenity)) return 'aree'; return 'altro'; }
+const OSM_CATEGORIES = { strade:'Strade', cantiere:'Strade in costruzione', aree:'Aree', edifici:'Edifici', altro:"Altro (corsi d'acqua, punti)" };
+const OSM_FILTERS_KEY = 'admin-osm-hidden-categories';
+// Senza scelta salvata, le strade in costruzione partono nascoste.
+const hiddenOsmCategories = new Set((() => { try { const v = JSON.parse(localStorage.getItem(OSM_FILTERS_KEY)); return Array.isArray(v) ? v : ['cantiere']; } catch (_) { return ['cantiere']; } })());
+function osmCategory(p = {}) { if (p.building) return 'edifici'; if (p._osmType === 'way' && (p.highway === 'construction' || p.highway === 'proposed')) return 'cantiere'; if (p._osmType === 'way' && p.highway) return 'strade'; if (p._osmType === 'way' && (p.landuse || p.leisure || p.amenity)) return 'aree'; return 'altro'; }
 function isOsmVisible(feature) { return Boolean(feature?.properties?._editPiece) || !hiddenOsmCategories.has(osmCategory(feature?.properties)); }
-function initOsmFilters() { const box = document.getElementById('osmFilters'); if (!box) return; box.innerHTML = Object.entries(OSM_CATEGORIES).map(([k, label]) => `<label style="display:flex;align-items:center;gap:6px;margin:0;font-weight:500;cursor:pointer;"><input type="checkbox" data-osm-cat="${k}" checked style="width:auto;margin:0;" />${label}</label>`).join(''); box.addEventListener('change', (e) => { const k = e.target.dataset?.osmCat; if (!k) return; if (e.target.checked) hiddenOsmCategories.delete(k); else hiddenOsmCategories.add(k); if (osmSourceLayer) renderOsmFeatures(); }); }
+function initOsmFilters() { const box = document.getElementById('osmFilters'); if (!box) return; box.innerHTML = Object.entries(OSM_CATEGORIES).map(([k, label]) => `<label style="display:flex;align-items:center;gap:6px;margin:0;font-weight:500;cursor:pointer;"><input type="checkbox" data-osm-cat="${k}" ${hiddenOsmCategories.has(k) ? '' : 'checked'} style="width:auto;margin:0;" />${label}</label>`).join(''); box.addEventListener('change', (e) => { const k = e.target.dataset?.osmCat; if (!k) return; if (e.target.checked) hiddenOsmCategories.delete(k); else hiddenOsmCategories.add(k); try { localStorage.setItem(OSM_FILTERS_KEY, JSON.stringify([...hiddenOsmCategories])); } catch (_) {} if (osmSourceLayer) renderOsmFeatures(); }); }
 initOsmFilters();
 function renderOsmFeatures() { osmSourceLayer.clearLayers(); osmLayerById.clear(); osmSourceLayer.addData({ type:'FeatureCollection', features: osmFeaturesCache }); }
 function addOsmFeatures(features) { if (features.length) osmSourceLayer.addData({ type:'FeatureCollection', features }); }
