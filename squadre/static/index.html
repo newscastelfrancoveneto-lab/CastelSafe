@@ -1076,7 +1076,9 @@ function baseForm(p) {
 }
 
 function viewSquadre() {
-  const ordinate = [...state.squadre].sort((a, b) => a.nome.localeCompare(b.nome));
+  // per stato (intervento, trasferimento, disponibili, fuori servizio), poi la più recente in alto
+  const ordine = ['impegnata', 'trasferimento', 'disponibile', 'fuori'], pos = (s) => (i => i < 0 ? 9 : i)(ordine.indexOf(s.stato || 'disponibile'));
+  const ordinate = [...state.squadre].sort((a, b) => pos(a) - pos(b) || (b.aggiornata || 0) - (a.aggiornata || 0) || a.nome.localeCompare(b.nome));
   const ok = lastCreated && squadra(lastCreated.id);
   const elenco = ordinate.filter((s) => !filtro || (filtro === 'silenti' ? silente(s) : (s.stato || 'disponibile') === filtro));
   return `<div class="top-acts">${btn.act('wizard-new', '', 'piu', 'Nuova squadra', '')}${btn.act('msg', '', 'msg', 'Messaggio a tutte')}</div>
