@@ -1382,6 +1382,68 @@ const SUGG = {
 };
 const VUOTA = { nome: '', provenienza: '', posizione: '', stato: 'disponibile', capo: '', telefono: '', membri: [], mezzi: [], attrezzi: [], postazione_id: '' };
 
+// Scheda «Modulo accreditamento squadra» della Regione: dalle righe di testo del PDF ricava i dati della squadra.
+// Le righe arrivano con « | » tra una colonna e l'altra (vedi righePdf). Codici fiscali e telefoni dei singoli
+// volontari restano nel PDF. Ritorna null se non è una scheda.
+function leggiScheda(righe) {
+  const r = righe.map((l) => l.replace(/[ \t]+/g, ' ').trim()).filter(Boolean);
+  const piatta = (l) => l.replace(/ \| /g, ' ');
+  const riga = (l) => piatta(l).match(/^\d+ (.+?) [A-Z0-9]{16} (\S+) \d{2}\/\d{2}\/\d{4}/);
+  const persone = r.map(riga).filter(Boolean).map((m) => ({ nome: m[1], tel: m[2].replace(/[^\d+]/g, '') }));
+  const nudo = (l) => l.replace(/[\s|]/g, ''); // nel PDF le intestazioni a volte hanno le lettere distanziate
+  const iTab = r.findIndex((l) => /^NCOGNOME/i.test(nudo(l)));
+  const testa = r.slice(0, iTab < 0 ? r.length : iTab);
+  // intestazione su due colonne: a sinistra associazione e ente, a destra caposquadra e recapito
+  const sx = testa.map((l) => l.split(' | ')[0]).join(' '), dx = testa.map((l) => l.split(' | ').slice(1).join(' ')).join(' ');
+  const capoRaw = dx.match(/Caposquadra (.+?) Recapito/i)?.[1] || '';
+  if (!persone.length && !capoRaw) return null;
+  const provenienza = (sx.match(/Associazione:\s*(.+?) Attivazione/i)?.[1] || '').replace(/\s+/g, ' ').slice(0, 80);
+  const id = testa.join(' ').match(/SQUADRA (\d+)/)?.[1] || '';
+  // nel modulo il caposquadra è «Nome Cognome», in tabella «Cognome Nome»: vale la scrittura della tabella
+  const chiave = (s) => s.toLowerCase().split(' ').filter(Boolean).sort().join(' ');
+  const pc = persone.find((p) => chiave(p.nome) === chiave(capoRaw));
+  const telefono = pc?.tel || (dx.match(/Recapito caposquadra\s+([+\d ]{6,})/i)?.[1] || '').replace(/\s/g, '');
+
+  // tabella mezzi: una riga comincia dove compaiono le date; le righe dopo, senza date, ne sono la continuazione
+  const mezzi = [], attrezzi = [];
+  const iM = r.findIndex((l) => /^TIPOTARGA/i.test(nudo(l)));
+  const voci = [];
+  if (iM >= 0) for (const l of r.slice(iM + 1)) {
+    const p = piatta(l).replace(/\d{1,2}\/\d{1,2}\/\d{2,4}/g, '').replace(/\b(DAL|AL|PERIODO|IMPIEGO)\b/g, '').replace(/(^| )\d{2}(?= |$)/g, '').replace(/\s+/g, ' ').trim();
+    if (/\d{1,2}\/\d{1,2}\/\d{2}/.test(l)) voci.push(p); else if (p && voci.length) voci[voci.length - 1] += ' ' + p;
+  }
+  for (const v of voci.filter(Boolean)) {
+    const t = v.match(/\b[A-Z]{2}\d{3}[A-Z]{2}\b/);
+    if (t) mezzi.push((v.replace(t[0], ' ') + ' ' + t[0]).replace(/\s+/g, ' ').trim());
+    else attrezzi.push(v);
+  }
+  return { id, provenienza, capo: pc?.nome || capoRaw, telefono, membri: persone.map((p) => p.nome), mezzi, attrezzi };
+}
+
+// legge il PDF nel browser (pdf.js si scarica solo la prima volta che serve) e ne ricava le righe di testo
+const PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf';
+async function righePdf(file) {
+  if (!window.pdfjsLib) {
+    await new Promise((ok, ko) => { const el = document.createElement('script'); el.src = PDFJS + '.min.js'; el.onload = ok; el.onerror = () => ko(new Error('Non riesco a caricare il lettore PDF: serve la connessione a internet.')); document.head.append(el); });
+    pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS + '.worker.min.js';
+  }
+  const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+  const righe = [];
+  for (let n = 1; n <= pdf.numPages; n++) {
+    const righePagina = new Map(); // testo raggruppato per altezza: una riga a video = una riga qui
+    for (const it of (await (await pdf.getPage(n)).getTextContent()).items) {
+      const y = Math.round(it.transform[5] / 3);
+      (righePagina.get(y) || righePagina.set(y, []).get(y)).push([it.transform[4], it.str, it.width]);
+    }
+    // uno spazio largo tra due pezzi di testo = cambio di colonna, segnato con « | »
+    [...righePagina.entries()].sort((a, b) => b[0] - a[0]).forEach(([, v]) => {
+      v.sort((a, b) => a[0] - b[0]);
+      righe.push(v.reduce((t, [x, str], i) => t + (i ? (x - (v[i - 1][0] + v[i - 1][2]) > 12 ? ' | ' : ' ') : '') + str, ''));
+    });
+  }
+  return righe;
+}
+
 function openWizard(mode) {
   const s = mode === 'mia' ? state.squadre[0] : VUOTA;
   wiz = { mode, step: 0, ret: false, steps: WZ.filter((x) => !x.solo || x.solo === mode), done: null,
@@ -1406,7 +1468,8 @@ function wzList(k) {
 
 function wzBody(k) {
   const d = wiz.d;
-  if (k === 'nome') return `<label>Nome della squadra<input data-f="nome" value="${esc(d.nome)}" placeholder="es. Squadra Alfa"></label>
+  if (k === 'nome') return `${wiz.mode === 'nuova' ? `<label class="btn light" style="display:block;text-align:center;cursor:pointer">Compila da scheda PDF della Regione<input id="wzPdf" type="file" accept="application/pdf" hidden></label>
+    <p class="muted" id="wzPdfMsg" style="margin:0 0 10px">Carica il «Modulo accreditamento squadra»: nome, persone e mezzi si compilano da soli e li controlli prima di creare.</p>` : ''}<label>Nome della squadra<input data-f="nome" value="${esc(d.nome)}" placeholder="es. Squadra Alfa"></label>
     <label>Da dove arriva (ente o gruppo)<input data-f="provenienza" value="${esc(d.provenienza)}" placeholder="es. PC Treviso"></label>`;
   if (k === 'stato') return Object.entries(STATI).map(([v, [l, c]]) => `<button type="button" class="opt-big" data-w="pick" data-f="stato" data-v="${v}" aria-pressed="${d.stato === v}">
     <span class="dot" style="background:${c}"></span><span>${l}<small>${STATI_AIUTO[v]}</small></span></button>`).join('');
@@ -1504,6 +1567,17 @@ $('wizard').addEventListener('click', async (e) => {
       closeWizard(); okMsg = 'Informazioni inviate al COC.'; await reload();
     } catch (err) { $('wzErr').textContent = err.message; }
   }
+});
+$('wizard').addEventListener('change', async (e) => {
+  if (e.target.id !== 'wzPdf' || !wiz || !e.target.files[0]) return;
+  const msg = $('wzPdfMsg'); msg.textContent = 'Leggo la scheda…';
+  try {
+    const sc = leggiScheda(await righePdf(e.target.files[0]));
+    if (!sc) { msg.textContent = 'Il file non sembra un modulo di accreditamento squadra.'; return; }
+    Object.assign(wiz.d, { nome: sc.provenienza.split(' - ')[0] || 'Squadra ' + sc.id, provenienza: sc.provenienza, capo: sc.capo, telefono: sc.telefono,
+      membri: sc.membri, mezzi: sc.mezzi, attrezzi: sc.attrezzi });
+    wiz.step = wiz.steps.length - 1; wiz.ret = false; renderWizard(); // diretti al riepilogo: ogni voce ha «Cambia»
+  } catch (err) { msg.textContent = err.message || 'Impossibile leggere il PDF.'; }
 });
 $('wizard').addEventListener('input', (e) => {
   const f = e.target.dataset.f;
