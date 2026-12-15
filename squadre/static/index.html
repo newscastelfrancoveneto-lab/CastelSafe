@@ -863,7 +863,7 @@ function renderMarkers() {
     const html = `<div class="head">${p.coc ? pcBadge(32) : `<span class="ico" style="--c:${esc(p.colore)};width:32px;height:32px">${ico(p.icona)}</span>`}
         <div class="t"><b>${esc(p.nome)}</b><small>${p.coc ? 'Sede COC · ' : ''}${sq.length ? plur(sq.length, 'squadra', 'squadre') + ' · ' + plur(persone(sq), 'persona', 'persone') : 'nessuna squadra'}</small></div></div>
       ${p.note ? `<p class="muted" style="margin:6px 0 0">${esc(p.note)}</p>` : ''}
-      <ul class="pl">${sq.map((s) => `<li>${dot(s)} ${esc(s.nome)} <span class="muted">· ${nMembri(s)} pers.</span></li>`).join('')}</ul>
+      <ul class="pl">${sq.map((s) => `<li>${dot(s)} ${state.ruolo === 'coc' ? `<button type="button" class="vnome" data-act="open-sq" data-id="${s.id}" title="Apri la scheda della squadra">${esc(s.nome)}</button>` : esc(s.nome)} <span class="muted">· ${nMembri(s)} pers.</span></li>`).join('')}</ul>
       ${altre.length ? `<select data-assign="${p.id}" aria-label="Assegna una squadra a questa postazione"><option value="">+ Assegna una squadra qui…</option>${altre.map((s) => `<option value="${s.id}">${esc(s.nome)}${s.postazione_id ? ' (da ' + esc(base(s.postazione_id)?.nome) + ')' : ''}</option>`).join('')}</select>` : ''}
       <div class="acts">${btn.maps(p)}${p.coc && state.ruolo !== 'coc' ? btn.tel(state.coc.telefono, 'Sala') : ''}${btn.act('qr-base', p.id, 'qr', 'QR')}</div>`;
     const icon = p.coc && !miaPost(p) ? L.divIcon({ className: '', iconSize: [34, 34], iconAnchor: [17, 17], popupAnchor: [0, -17], html: `<div class="pin pc">${PC_SVG}</div>` }) : pinIcon(p, persone(sq));
@@ -1392,11 +1392,23 @@ const VUOTA = { nome: '', provenienza: '', posizione: '', stato: 'disponibile', 
 function leggiScheda(righe) {
   const r = righe.map((l) => l.replace(/[ \t]+/g, ' ').trim()).filter(Boolean);
   const piatta = (l) => l.replace(/ \| /g, ' ');
-  // codice fiscale riconosciuto dalla forma: la riga si legge anche con colonne attaccate o senza telefono
-  const riga = (l) => piatta(l).match(/^\d{1,3} ?(.+?) ?[A-Z]{6}[0-9LMNPQRSTUV]{2}[A-EHLMPR-T][0-9LMNPQRSTUV]{2}[A-Z][0-9LMNPQRSTUV]{3}[A-Z] ?([+\d][\d .\-\/]*?)? ?\d{2}\/\d{2}\/\d{4}/);
-  const persone = r.map(riga).filter(Boolean).map((m) => ({ nome: m[1], tel: (m[2] || '').replace(/[^\d+]/g, '') }));
+  // codice fiscale riconosciuto dalla forma: la riga si legge anche con colonne attaccate o senza telefono. Nelle
+  // celle strette l'ultima lettera del codice fiscale e l'anno della data vanno a capo: bastano 15 lettere e «gg/mm/».
+  const riga = (l) => piatta(l).match(/^\d{1,3} ?(.+?) ?[A-Z]{6}[0-9LMNPQRSTUV]{2}[A-EHLMPR-T][0-9LMNPQRSTUV]{2}[A-Z][0-9LMNPQRSTUV]{3}[A-Z]? ?([+\d][\d .\-\/]*?)? ?\d{2}\/\d{2}\//);
   const nudo = (l) => l.replace(/[\s|]/g, ''); // nel PDF le intestazioni a volte hanno le lettere distanziate
   const iTab = r.findIndex((l) => /^NCOGNOME/i.test(nudo(l)));
+  const iM = r.findIndex((l) => /^TIPOTARGA/i.test(nudo(l)));
+  const persone = [];
+  let dopo = -1; // indice della riga in cui è finita l'ultima persona letta
+  r.forEach((l, i) => {
+    const m = riga(l);
+    if (m) { persone.push({ nome: m[1].trim(), tel: (m[2] || '').replace(/[^\d+]/g, '') }); dopo = i; }
+    else if (persone.length && dopo === i - 1 && (iM < 0 || i < iM)) {
+      // resto di un nome lungo andato a capo (una lettera sola è invece la fine del codice fiscale)
+      const resto = l.split(' | ')[0].trim();
+      if (/^\p{L}[\p{L}' .\-]+$/u.test(resto)) { persone[persone.length - 1].nome += ' ' + resto; dopo = i; }
+    }
+  });
   const testa = r.slice(0, iTab < 0 ? r.length : iTab);
   // intestazione su due colonne: a sinistra associazione e ente, a destra caposquadra e recapito
   const sx = testa.map((l) => l.split(' | ')[0]).join(' '), dx = testa.map((l) => l.split(' | ').slice(1).join(' ')).join(' ');
@@ -1411,7 +1423,6 @@ function leggiScheda(righe) {
 
   // tabella mezzi: una riga comincia dove compaiono le date; le righe dopo, senza date, ne sono la continuazione
   const mezzi = [], attrezzi = [];
-  const iM = r.findIndex((l) => /^TIPOTARGA/i.test(nudo(l)));
   const voci = [];
   if (iM >= 0) for (const l of r.slice(iM + 1)) {
     const p = piatta(l).replace(/\d{1,2}\/\d{1,2}\/\d{2,4}/g, '').replace(/\b(DAL|AL|PERIODO|IMPIEGO)\b/g, '').replace(/(^| )\d{2}(?= |$)/g, '').replace(/\s+/g, ' ').trim();
@@ -1482,7 +1493,7 @@ function wzBody(k) {
     <label>Numero di telefono<input data-f="telefono" type="tel" inputmode="tel" value="${esc(d.telefono)}" autocomplete="${wiz.mode === 'mia' ? 'tel' : 'off'}"></label>`;
   if (k === 'postazione_id') return [...postazioni(), { id: '', nome: wiz.mode === 'mia' ? 'Non siamo in una postazione' : 'Decido più tardi', icona: 'pin', colore: '#94a3b8' }]
     .map((p) => `<button type="button" class="opt-big" data-w="pick" data-f="postazione_id" data-v="${p.id}" aria-pressed="${d.postazione_id === p.id}">
-      <span class="ico" style="--c:${esc(p.colore)}">${ico(p.icona)}</span><span>${esc(p.nome)}</span></button>`).join('');
+      <span class="ico" style="--c:${esc(p.colore)}">${ico(p.icona)}</span><span>${esc(p.nome)}${p.note ? `<small>${esc(p.note)}</small>` : ''}</span></button>`).join('');
   if (k === 'fine') {
     const idx = (key) => wiz.steps.findIndex((x) => x.k === key);
     const row = (key, label, val) => `<li><span style="flex:1"><small class="muted">${label}</small><br>${val}</span>
@@ -1597,7 +1608,7 @@ function openSheet(field, sid) {
   const s = squadra(sid);
   const opts = field === 'stato'
     ? Object.entries(STATI).map(([v, [l, c]]) => [v, `<span class="dot" style="background:${c}"></span><span>${l}<small>${STATI_AIUTO[v]}</small></span>`])
-    : [...postazioni().map((p) => [p.id, `<span class="ico" style="--c:${esc(p.colore)}">${ico(p.icona)}</span><span>${esc(p.nome)}</span>`]),
+    : [...postazioni().map((p) => [p.id, `<span class="ico" style="--c:${esc(p.colore)}">${ico(p.icona)}</span><span>${esc(p.nome)}${p.note ? `<small>${esc(p.note)}</small>` : ''}</span>`]),
       ['', `<span class="ico" style="--c:#94a3b8">${ico('pin')}</span><span>Nessuna postazione</span>`]];
   const cur = field === 'stato' ? (s.stato || 'disponibile') : (s.postazione_id || '');
   sheet = { field, sid };
@@ -1704,7 +1715,7 @@ document.addEventListener('click', async (e) => {
     else if (act === 'cancel-sede') { addingSede = false; document.body.classList.remove('adding'); render(); }
     else if (act === 'cancel-add') { addingBase = false; document.body.classList.remove('adding'); render(); }
     else if (act === 'open-sq') {
-      mostraMappa(false); aperte.add(id); tab = 'squadre'; localStorage.setItem('squadre-tab', tab); render();
+      map?.closePopup(); mostraMappa(false); aperte.add(id); tab = 'squadre'; localStorage.setItem('squadre-tab', tab); render();
       const card = $('content').querySelector(`[data-card="${id}"]`);
       mostraIn(card, true); card?.classList.add('flash');
     }
