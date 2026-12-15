@@ -6,6 +6,7 @@ Con una password sotto gli 8 caratteri il server ascolta solo su questo PC (loca
 Solo libreria standard. Dati in data/gestore.json.
 """
 import json
+import math
 import os
 import secrets
 import socket
@@ -98,6 +99,7 @@ def load():
             sq.setdefault("archiviata", None)
             sq.setdefault("codice_id", "")
             sq.setdefault("tipologia", "")
+            sq.setdefault("partenza_id", None)
             if sq.get("capo") and sq["capo"] not in sq["membri"]:
                 sq["membri"].insert(0, sq["capo"])
         return db
@@ -171,10 +173,11 @@ def now():
     return int(time.time())
 
 
-def log(db, s, testo, chi):
-    """Diario degli eventi: una riga per ogni cosa successa, con ora e autore."""
+def log(db, s, testo, chi, **extra):
+    """Diario degli eventi: una riga per ogni cosa successa, con ora e autore.
+    extra: post={"da","a"} se cambia la postazione, arrivo=id se la squadra la raggiunge: alimentano il registro di ogni postazione."""
     db["diario"].append({"t": now(), "sid": s["id"] if s else None, "squadra": s["nome"] if s else "",
-                         "testo": testo, "chi": chi})
+                         "testo": testo, "chi": chi, **extra})
     del db["diario"][:-5000]
 
 
@@ -189,8 +192,32 @@ def nome_post(db, pid):
 def aggiorna(db, s, nuovi, chi):
     """Applica i nuovi dati e scrive nel diario cosa è cambiato."""
     righe = []
+    if s.get("stato") == "fuori" == nuovi["stato"] and nuovi["postazione_id"] != s.get("postazione_id"):
+        raise ValueError("la squadra è fuori servizio: non può essere assegnata a una postazione")
+    if nuovi["stato"] == "fuori":  # fuori servizio = senza postazione e senza GPS
+        nuovi.update(postazione_id=None, partenza_id=None)
+        s["gps"] = None
+    if s.get("stato") == "fuori" and nuovi["stato"] != "fuori" and nuovi["postazione_id"] == s.get("postazione_id"):
+        nuovi["postazione_id"] = "coc"  # dopo il fuori servizio si riparte dalla sede COC
+    if nuovi["postazione_id"] != s.get("postazione_id") and s.get("stato") != "trasferimento":
+        # il punto A della linea in mappa: non cambia finché la squadra, in viaggio, non dice di essere arrivata
+        nuovi["partenza_id"] = s.get("postazione_id")
+    if nuovi["postazione_id"] and nuovi["postazione_id"] != s.get("postazione_id") and nuovi["stato"] == s.get("stato") in ("disponibile", "impegnata"):
+        nuovi["stato"] = "trasferimento"  # assegnata a un'altra postazione: la squadra si mette in viaggio
     if nuovi["stato"] != s.get("stato"):
         righe.append(f"Stato: {STATI_NOMI.get(s.get('stato'), '?')} → {STATI_NOMI[nuovi['stato']]}")
+        if nuovi["stato"] == "fuori":  # fuori servizio = fine servizio per tutti
+            chiusi = [p for p in db["presenze"] if p["sid"] == s["id"] and not p["uscita"]]
+            for p in chiusi:
+                p["uscita"] = now()
+            if chiusi:
+                righe.append("fine servizio per tutti")
+        elif s.get("stato") == "fuori":  # di nuovo attiva = inizio servizio per tutti
+            for n in s["membri"]:
+                if not any(p["sid"] == s["id"] and p["nome"] == n and not p["uscita"] for p in db["presenze"]):
+                    db["presenze"].append({"id": uuid.uuid4().hex[:8], "sid": s["id"], "nome": n, "entrata": now(), "uscita": None})
+            if s["membri"]:
+                righe.append("inizio servizio per tutti")
     if nuovi["postazione_id"] != s.get("postazione_id"):
         righe.append(f"Postazione: {nome_post(db, s.get('postazione_id'))} → {nome_post(db, nuovi['postazione_id'])}")
     if nuovi["posizione"] != s.get("posizione", ""):
@@ -198,10 +225,29 @@ def aggiorna(db, s, nuovi, chi):
     altri = [n for k, n in CAMPI_NOMI.items() if nuovi[k] != s.get(k)]
     if altri:
         righe.append("Aggiornati: " + ", ".join(altri))
+    extra = {}
+    if nuovi["postazione_id"] != s.get("postazione_id"):
+        extra["post"] = {"da": s.get("postazione_id"), "a": nuovi["postazione_id"]}
+    elif s.get("stato") == "trasferimento" and nuovi["stato"] not in ("trasferimento", "fuori") and nuovi["postazione_id"]:
+        extra["arrivo"] = nuovi["postazione_id"]  # in viaggio -> non più: la squadra ha raggiunto la destinazione
     s.update(nuovi)
     if righe:
         s["aggiornata"] = now()
-        log(db, s, " · ".join(righe), chi)
+        log(db, s, " · ".join(righe), chi, **extra)
+
+
+ARRIVO_M = 100  # entro quanti metri dalla postazione il GPS la considera raggiunta
+
+
+def arrivata(db, s, g):
+    """Squadra in trasferimento il cui GPS è vicino alla postazione assegnata."""
+    pid = s.get("postazione_id")
+    p = db["coc"] if pid == "coc" else next((x for x in db["postazioni"] if x["id"] == pid), None)
+    if not p or s.get("stato") != "trasferimento":
+        return False
+    la, lo = (p["sede_lat"], p["sede_lon"]) if pid == "coc" else (p["lat"], p["lon"])
+    dx, dy = math.radians(g["lon"] - lo) * math.cos(math.radians(la)), math.radians(g["lat"] - la)
+    return math.hypot(dx, dy) * 6371000 <= ARRIVO_M
 
 
 def durata(sec):
@@ -213,6 +259,7 @@ def presenze(db, s, nome, azione, chi):
     """Entrata/uscita di una persona della squadra (nome "*" = tutta la squadra)."""
     if azione not in ("entra", "esce"):
         raise ValueError("azione non valida")
+    pid0 = s.get("postazione_id")
     nomi = s["membri"] if nome == "*" else [nome]
     if not nomi or any(n not in s["membri"] for n in nomi):
         raise ValueError("persona non presente nella squadra")
@@ -227,8 +274,16 @@ def presenze(db, s, nome, azione, chi):
             fatti.append(f"{n}: fine servizio ({durata(aperta['uscita'] - aperta['entrata'])})")
     if not fatti:
         raise ValueError("già in servizio" if azione == "entra" else "non è in servizio")
+    if azione == "esce" and s.get("stato") != "fuori" and not any(p["sid"] == s["id"] and not p["uscita"] for p in db["presenze"]):
+        s.update(stato="fuori", postazione_id=None, partenza_id=None, gps=None)  # l'ultimo è uscito: la squadra è fuori servizio, senza postazione
+        fatti.append("tutti a fine servizio: squadra fuori servizio")
+    if azione == "entra" and s.get("stato") == "fuori":
+        s["stato"] = "disponibile"  # basta una persona in servizio: la squadra è di nuovo disponibile, alla sede COC
+        if s.get("postazione_id") != "coc":
+            s["partenza_id"], s["postazione_id"] = s.get("postazione_id"), "coc"
+        fatti.append("squadra di nuovo disponibile alla sede COC")
     s["aggiornata"] = now()
-    log(db, s, " · ".join(fatti), chi)
+    log(db, s, " · ".join(fatti), chi, **({"post": {"da": pid0, "a": s.get("postazione_id")}} if s.get("postazione_id") != pid0 else {}))
 
 
 def squadra_fields(body, db, old=None):
@@ -425,6 +480,8 @@ class Handler(SimpleHTTPRequestHandler):
             b = self.body()
             nuovi = squadra_fields(b, db, mia)
             if nuovi["postazione_id"] != mia["postazione_id"]:  # la postazione la decide il COC: la squadra può solo chiederla
+                if mia["stato"] == "fuori":
+                    raise ValueError("sei fuori servizio: non puoi chiedere una postazione")
                 motivo = txt(b.get("motivo"), 300)
                 if not motivo:
                     raise ValueError("scrivi il motivo del cambio di postazione")
@@ -464,6 +521,8 @@ class Handler(SimpleHTTPRequestHandler):
             if m == "POST":
                 b = self.body()
                 mia["gps"] = {"lat": num(b["lat"]), "lon": num(b["lon"]), "acc": round(abs(num(b.get("acc") or 0))), "t": now()}
+                if arrivata(db, mia, mia["gps"]):
+                    aggiorna(db, mia, squadra_fields({"stato": "impegnata"}, db, mia), "gps")
                 return 200, mia["gps"], True
 
         if parts == ["presenze"] and m == "POST":
@@ -545,11 +604,17 @@ class Handler(SimpleHTTPRequestHandler):
 
         if parts[:1] == ["squadre"]:
             if m == "POST" and len(parts) == 1:
-                s = {"id": uuid.uuid4().hex[:8], "codice": new_code(db), **squadra_fields(self.body(), db)}
+                # una squadra nuova parte sempre dalla sede COC, salvo diversa indicazione
+                s = {"id": uuid.uuid4().hex[:8], "codice": new_code(db), **squadra_fields({"postazione_id": "coc", **self.body()}, db)}
                 s["nome"] = s["nome"] or "Nuova squadra"
                 s.update(aggiornata=now(), gps=None)
+                if s["stato"] == "fuori":
+                    s["postazione_id"] = None
                 db["squadre"].append(s)
-                log(db, s, f"Squadra creata · {STATI_NOMI[s['stato']]} · {nome_post(db, s['postazione_id'])}", chi)
+                log(db, s, f"Squadra creata · {STATI_NOMI[s['stato']]} · {nome_post(db, s['postazione_id'])}", chi,
+                    **({"post": {"da": None, "a": s["postazione_id"]}} if s["postazione_id"] else {}))
+                if s["stato"] != "fuori" and s["membri"]:  # squadra attiva: tutti in servizio dall'inizio
+                    presenze(db, s, "*", "entra", chi)
                 return 200, s, True
             s = next(x for x in db["squadre"] if x["id"] == parts[1])
             if m == "PUT":
@@ -561,8 +626,9 @@ class Handler(SimpleHTTPRequestHandler):
                     for p in db["presenze"]:  # chi era ancora in servizio esce adesso
                         if p["sid"] == s["id"] and not p["uscita"]:
                             p["uscita"] = now()
+                    pid0 = s.get("postazione_id")
                     s.update(archiviata=now(), postazione_id=None, gps=None)
-                    log(db, s, "Squadra archiviata", chi)
+                    log(db, s, "Squadra archiviata", chi, **({"post": {"da": pid0, "a": None}} if pid0 else {}))
                     db["sessioni"] = {k: v for k, v in db["sessioni"].items() if v.get("squadra_id") != s["id"]}
                 return 200, s, True
             if m == "POST" and parts[2:] == ["ripristina"]:

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#8d021f">
 <!-- da cambiare a ogni pubblicazione: è il numero che fa comparire «Nuova versione» nelle pagine già aperte -->
-<meta name="versione" content="2026-12-15-4">
+<meta name="versione" content="2026-12-16-14">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>CastelSafe - Gestione emergenze</title>
@@ -292,6 +292,11 @@
   button.warn { background: #fef3c7; color: #92400e; border-color: #fcd34d; }
   button.warn:hover, button.warn[aria-pressed=true] { background: #fde68a; }
   .sub { display: flex; flex-wrap: wrap; gap: 2px 8px; margin-top: 2px; }
+  .rotta { width: 26px; height: 26px; border-radius: 50%; background: #2563eb; border: 2px solid #fff; box-shadow: 0 1px 6px rgba(0,0,0,.4); display: flex; align-items: center; justify-content: center; }
+  .rotta svg { width: 16px; height: 16px; }
+  .rotta { position: relative; }
+  .rotta .n { position: absolute; top: -7px; right: -7px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: #1e3a8a; color: #fff; font-size: .7rem; font-weight: 700; display: flex; align-items: center; justify-content: center; border: 2px solid #fff; box-sizing: border-box; }
+  details.reg { margin-top: 8px; border-top: 1px solid #eef2f6; padding-top: 6px; } details.reg summary { cursor: pointer; font-weight: 600; font-size: .85rem; color: var(--text-muted); }
   .posatt { display: flex; gap: 3px; align-items: center; font-size: .78rem; font-weight: 600; color: var(--text-main); margin-top: 2px; }
   .posatt svg.i { width: 13px; height: 13px; color: var(--primary); }
   .pin.mia { width: 50px; height: 50px; border-width: 4px; box-shadow: 0 0 0 4px var(--primary), 0 4px 14px rgba(0,0,0,.45); }
@@ -517,8 +522,10 @@ let editing = null;      // id della postazione in modifica: il resto è sola le
 let lastCreated = null;
 let wiz = null;          // procedura guidata della squadra: { step, d, ret }
 let okMsg = null;
+const regAperti = new Set(); // registri di postazione aperti: restano aperti agli aggiornamenti
 let archAperta = false; // la sezione Archiviate resta aperta agli aggiornamenti
 const aperte = new Set(); // schede squadra aperte nel COC: restano aperte agli aggiornamenti
+const scartate = new Set(); // squadre fuori servizio per cui il COC ha detto «Non ora» all'archiviazione (solo in questa pagina)
 let filtro = null;       // filtro del riepilogo: uno stato oppure 'silenti'
 let diarioSq = '';       // filtro del diario per squadra
 let skew = 0;            // differenza tra l'orologio del server e quello del telefono
@@ -692,6 +699,7 @@ async function start() {
   $('login').hidden = $('loginBack').hidden = true; $('app').classList.add('on'); $('logoutBtn').hidden = $('csBtn').hidden = false; document.querySelector('header').classList.add('dentro');
   if (!map) {
     map = L.map('map', { zoomControl: false }).setView([45.6717, 11.9272], 14);
+    map.on('zoomend', () => { if (state) renderMarkers(); }); // le rotte affiancate si misurano in pixel: si ridisegnano allo zoom
     const stradale = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap', maxZoom: 19 }).addTo(map);
     const satellite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { attribution: 'Immagini © Esri', maxZoom: 19 });
     let sat = localStorage.getItem('squadre-satellite') === '1';
@@ -868,7 +876,7 @@ function renderMarkers() {
   markers.clearLayers();
   for (const p of postazioni()) {
     const sq = inBase(p.id);
-    const altre = state.ruolo === 'coc' ? state.squadre.filter((s) => s.postazione_id !== p.id) : [];
+    const altre = state.ruolo === 'coc' ? state.squadre.filter((s) => s.postazione_id !== p.id && s.stato !== 'fuori') : []; // le fuori servizio non si assegnano
     const html = `<div class="head">${p.coc ? pcBadge(32) : `<span class="ico" style="--c:${esc(p.colore)};width:32px;height:32px">${ico(p.icona)}</span>`}
         <div class="t"><b>${esc(p.nome)}</b><small>${p.coc ? 'Sede COC · ' : ''}${sq.length ? plur(sq.length, 'squadra', 'squadre') + ' · ' + plur(persone(sq), 'persona', 'persone') : 'nessuna squadra'}</small></div></div>
       ${p.note ? `<p class="muted" style="margin:6px 0 0">${esc(p.note)}</p>` : ''}
@@ -878,6 +886,32 @@ function renderMarkers() {
     const icon = p.coc && !miaPost(p) ? L.divIcon({ className: '', iconSize: [34, 34], iconAnchor: [17, 17], popupAnchor: [0, -17], html: `<div class="pin pc">${PC_SVG}</div>` }) : pinIcon(p, persone(sq));
     L.marker([p.lat, p.lon], { title: p.nome, icon, zIndexOffset: miaPost(p) ? 3000 : p.coc ? 1000 : 0 }).bindPopup(html).addTo(markers);
   }
+  // in trasferimento: linea blu tratteggiata dal punto di partenza (A) alla postazione (B), con una freccia a metà
+  const rotte = [];
+  for (const s of state.squadre) {
+    const b = s.stato === 'trasferimento' && base(s.postazione_id), g0 = s.gps && adesso() - s.gps.t < 10 * 60 ? s.gps : null;
+    const a = b && (base(s.partenza_id) || g0 || base('coc')); // senza partenza nota: la sede COC, da cui le squadre partono
+    if (a && (a.lat !== b.lat || a.lon !== b.lon)) rotte.push({ s, a, b });
+  }
+  // stessa tratta e stesso verso: un solo tratteggio, con un pallino che elenca tutte le squadre; versi opposti: due tratteggi affiancati
+  const z = map.getZoom(), pt = (x) => map.project([x.lat, x.lon], z), ck = (x) => x.lat.toFixed(5) + ',' + x.lon.toFixed(5);
+  const verso = {}, tratte = {};
+  rotte.forEach((r) => (verso[ck(r.a) + '>' + ck(r.b)] ||= { a: r.a, b: r.b, sq: [] }).sq.push(r.s));
+  Object.values(verso).forEach((v) => (tratte[[ck(v.a), ck(v.b)].sort().join('|')] ||= []).push(v));
+  for (const g of Object.values(tratte)) g.forEach((v, i) => {
+    const { a, b, sq } = v, pa = pt(a), pb = pt(b);
+    const [c1, c2] = [pa, pb].sort((u, w) => u.x - w.x || u.y - w.y), len = Math.hypot(c2.x - c1.x, c2.y - c1.y) || 1; // normale fissa per la tratta
+    const d = (i - (g.length - 1) / 2) * 28, nx = -(c2.y - c1.y) / len * d, ny = (c2.x - c1.x) / len * d;
+    const A = map.unproject(pa.add([nx, ny]), z), B = map.unproject(pb.add([nx, ny]), z), M = map.unproject(pa.add(pb).divideBy(2).add([nx, ny]), z);
+    L.polyline([A, B], { color: '#2563eb', weight: 3, dashArray: '8 8', opacity: .85, interactive: false }).addTo(markers);
+    const rot = Math.atan2(pb.y - pa.y, pb.x - pa.x) * 180 / Math.PI; // la freccia punta verso la destinazione
+    L.marker(M, { title: sq.map((s) => s.nome).join(', '), zIndexOffset: 1500,
+      icon: L.divIcon({ className: '', iconSize: [26, 26], iconAnchor: [13, 13], popupAnchor: [0, -13],
+        html: `<div class="rotta"><svg viewBox="0 0 24 24" style="transform:rotate(${rot.toFixed(1)}deg)"><path d="M4 12h15M13 5l7 7-7 7" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>${sq.length > 1 ? `<span class="n">${sq.length}</span>` : ''}</div>` }) })
+      .bindTooltip(sq.map((s) => esc(s.nome)).join('<br>'))
+      .bindPopup(`<div class="head"><div class="t"><b>${sq.length > 1 ? sq.length + ' squadre' : esc(sq[0].nome)} in trasferimento</b><small>verso ${esc(b.nome)}</small></div></div>
+        <ul class="pl">${sq.map((s) => `<li>${dot(s)} ${state.ruolo === 'coc' ? `<button type="button" class="vnome" data-act="open-sq" data-id="${s.id}" title="Apri la scheda della squadra">${esc(s.nome)}</button>` : esc(s.nome)}</li>`).join('')}</ul>`).addTo(markers);
+  });
   if (state.ruolo !== 'coc') return;
   for (const s of state.squadre) {
     const g = s.gps;
@@ -944,10 +978,6 @@ function render() {
       <div class="top-acts" title="Squadra, postazione e contatti del COC da salvare o stampare: serve anche senza rete">${btn.act('scheda', s.id, 'stampa', 'Scheda PDF (offline)')}</div>
       <div class="card quick">${dot(s)}<div class="t"><small>Stato della squadra</small><b>${esc(stato(s)[0])}</b></div>${btn.act('q-stato', s.id, '', 'Cambia stato', '')}</div>
       <h3 class="sect">La tua postazione assegnata</h3>${postazioneHero(p)}
-      <h3 class="sect">Dove siete adesso</h3>
-      <div class="card quick">${ico('pin')}<div class="t"><small>Posizione attuale (la vede il COC)</small><b>${s.posizione ? esc(s.posizione) : '<span class="muted">non indicata</span>'}</b></div>
-        <button type="button" data-act="ef" data-id="${s.id}" data-k="posizione">${ico('modifica')}${s.posizione ? 'Cambia' : 'Indica'}</button></div>
-      ${p && s.posizione !== 'In postazione' ? `<div class="acts" style="margin:-4px 0 12px">${btn.act('pos-qui', s.id, 'check', 'Siamo in postazione', 'light small')}</div>` : ''}
       ${gpsCard(s)}
       <h3 class="sect">Chiedi al COC</h3>${richiesteSquadra()}
       <h3 class="sect">Contatti COC</h3>${cocCards(false)}
@@ -963,13 +993,15 @@ function render() {
 function postazioneHero(p) {
   if (!p) return `<div class="card"><div class="head"><div class="t"><b>Nessuna postazione assegnata</b>
     <small>Attendi indicazioni o chiama la sala operativa</small></div></div>
-    <div class="acts">${btn.act('q-post', state.squadre[0].id, 'pin', 'Scegli la postazione')}</div></div>`;
+    ${state.squadre[0].stato === 'fuori' ? '' : `<div class="acts">${btn.act('q-post', state.squadre[0].id, 'pin', 'Scegli la postazione')}</div>`}</div>`;
   const altre = inBase(p.id).filter((x) => x.id !== state.squadre[0].id);
   return `<div class="card base hero" style="--c:${esc(p.colore)}">
     <div class="head"><span class="ico">${p.coc ? PC_SVG : ico(p.icona)}</span><div class="t"><b>${esc(p.nome)}</b>${p.coc ? '<small>Sede COC</small>' : ''}</div></div>
     ${p.note ? `<p class="note">${esc(p.note)}</p>` : ''}
     <div class="acts">${btn.maps(p, 'big')}</div>
-    <div class="acts" style="margin-top:6px">${btn.act('go', p.id, 'centra', 'Centra sulla mappa')}${btn.act('qr-base', p.id, 'qr', 'QR posizione')}${btn.act('q-post', state.squadre[0].id, 'pin', 'Cambia postazione')}</div>
+    ${state.squadre[0].stato === 'trasferimento' ? (gpsWatch === null ? `<div class="acts" style="margin-top:6px">${btn.act('arrivata', state.squadre[0].id, 'check', 'Postazione raggiunta', 'big')}</div>`
+      : '<p class="muted" style="margin:8px 0 0">Con il GPS acceso, all\'arrivo lo stato passa da solo a In intervento.</p>') : ''}
+    <div class="acts" style="margin-top:6px">${btn.act('go', p.id, 'centra', 'Centra sulla mappa')}${btn.act('qr-base', p.id, 'qr', 'QR posizione')}${state.squadre[0].stato === 'fuori' ? '' : btn.act('q-post', state.squadre[0].id, 'pin', 'Cambia postazione')}</div>
     ${altre.length ? `<p class="muted" style="margin:12px 0 0">Con voi: ${altre.map((x) => `${dot(x)} ${esc(x.nome)}`).join(' &nbsp; ')}</p>` : ''}</div>`;
 }
 
@@ -979,7 +1011,7 @@ const CAMPI = {
     capo_telefono: 'Telefono del responsabile', capo_email: 'Email del responsabile', gestore: 'Referente sala operativa',
     telefono: 'Telefono sala operativa', radio: 'Radio / canale', note: 'Note per le squadre', contatti: 'Numeri utili' },
   sq: { nome: 'Nome squadra', codice_id: 'Codice identificativo', tipologia: 'Tipologia associazione', provenienza: 'Provenienza (comune)', capo: 'Caposquadra', telefono: 'Telefono del caposquadra',
-    posizione: 'Posizione attuale della squadra', membri: 'Persone', mezzi: 'Mezzi', attrezzi: 'Attrezzi' },
+    membri: 'Persone', mezzi: 'Mezzi', attrezzi: 'Attrezzi' },
 };
 const LISTE = ['membri', 'mezzi', 'attrezzi'];
 const etichetta = (id, k) => CAMPI[id === 'coc' ? 'coc' : 'sq'][k];
@@ -1027,7 +1059,7 @@ function sheetForm(kind, title, sub, inner, ok) {
 }
 
 // elenco leggibile delle differenze, per la conferma prima di salvare
-const CAMPI_SQ = { stato: 'Stato', postazione_id: 'Postazione', posizione: 'Posizione attuale', nome: 'Nome', codice_id: 'Codice identificativo', tipologia: 'Tipologia', provenienza: 'Comune', capo: 'Caposquadra',
+const CAMPI_SQ = { stato: 'Stato', postazione_id: 'Postazione', nome: 'Nome', codice_id: 'Codice identificativo', tipologia: 'Tipologia', provenienza: 'Comune', capo: 'Caposquadra',
   telefono: 'Telefono', membri: 'Persone', mezzi: 'Mezzi', attrezzi: 'Attrezzi' };
 function sqDiff(old, d) {
   const norm = (v) => Array.isArray(v) ? v.join('\n') : String(v ?? '');
@@ -1038,12 +1070,12 @@ function sqDiff(old, d) {
 }
 
 function viewBasi() {
-  const senza = state.squadre.filter((s) => !s.postazione_id);
+  const senza = state.squadre.filter((s) => !s.postazione_id), fuori = senza.filter((s) => s.stato === 'fuori').length, daAss = senza.length - fuori; // le fuori servizio non si assegnano
   return `${addingBase
       ? `<p class="hint" role="status">${ico('pin')}Clicca sulla mappa nel punto della nuova postazione ${btn.act('cancel-add', '', '', 'Annulla')}</p>`
       : `<div class="top-acts">${btn.act('add-base', '', 'piu', 'Aggiungi postazione', '')}</div>`}
     ${postazioni().map((p) => baseCard(p, true)).join('')}
-    <div class="card${senza.length ? '' : ' vuota-m'}"><div class="head"><div class="t"><b>Senza postazione</b><small>${senza.length ? plur(senza.length, 'squadra', 'squadre') + ' da assegnare' : 'tutte le squadre hanno una postazione'}</small></div></div>
+    <div class="card${senza.length ? '' : ' vuota-m'}"><div class="head"><div class="t"><b>Senza postazione</b><small>${[daAss ? plur(daAss, 'squadra', 'squadre') + ' da assegnare' : '', fuori ? fuori + ' fuori servizio' : ''].filter(Boolean).join(' · ') || 'tutte le squadre hanno una postazione'}</small></div></div>
     <div class="zone" data-zone="">${senza.map(chip).join('')}</div></div>`;
 }
 
@@ -1051,7 +1083,7 @@ function chip(s) {
   return `<div class="chip" role="button" tabindex="0" draggable="true" data-drag="${s.id}" data-act="open-sq" data-id="${s.id}" title="${esc(stato(s)[0])} · apri la scheda">
     <span class="n">${esc(s.nome)}</span>${silente(s) ? `<small style="color:#b45309" title="Nessuna notizia da ${fa(s.aggiornata).replace(' fa', '')}">${ico('orologio')}</small>` : ''}<small>${ico('persona')}${nMembri(s)}</small>
     <button type="button" class="mini-btn" data-act="q-stato" data-id="${s.id}" title="${esc(stato(s)[0])} · cambia stato" aria-label="${esc(s.nome)}: ${esc(stato(s)[0])}, cambia stato"><span class="dot" style="background:${stato(s)[1]}"></span></button>
-    <button type="button" class="mini-btn" data-act="q-post" data-id="${s.id}" title="Cambia postazione" aria-label="Cambia postazione di ${esc(s.nome)}">${ico('pin')}</button>
+    ${s.stato === 'fuori' ? '' : `<button type="button" class="mini-btn" data-act="q-post" data-id="${s.id}" title="Cambia postazione" aria-label="Cambia postazione di ${esc(s.nome)}">${ico('pin')}</button>`}
     ${s.telefono ? `<button type="button" class="mini-btn" data-act="tel" data-tel="${esc(JSON.stringify([[`${s.nome} · capo ${s.capo || ''}`.trim(), s.telefono]]))}" title="Chiama o scrivi al capo" aria-haspopup="menu" aria-label="Telefono di ${esc(s.nome)}">${ico('phone')}</button>` : ''}</div>`;
 }
 
@@ -1064,7 +1096,21 @@ function baseCard(p, coc) {
       ${coc && !p.coc ? `<button type="button" class="pen" data-act="edit" data-id="${p.id}" title="Modifica postazione" aria-label="Modifica ${esc(p.nome)}">${ico('modifica')}</button>` : ''}</div>
     ${p.note ? `<p class="muted" style="margin:8px 0 0">${esc(p.note)}</p>` : ''}
     ${coc ? `<div class="zone" data-zone="${p.id}">${sq.map(chip).join('')}</div>` : ''}
-    <div class="acts">${btn.act('go', p.id, 'centra', 'Centra')}${btn.maps(p)}${btn.act('qr-base', p.id, 'qr', 'QR')}</div></div>`;
+    <div class="acts">${btn.act('go', p.id, 'centra', 'Centra')}${btn.maps(p)}${btn.act('qr-base', p.id, 'qr', 'QR')}</div>${coc ? registroPost(p) : ''}</div>`;
+}
+
+// registro della postazione: chi è stato assegnato, chi l'ha raggiunta, chi se n'è andato (dal diario, più recenti in alto)
+function registroPost(p) {
+  const ev = [];
+  for (const d of state.diario) {
+    const nome = esc(d.squadra || '—');
+    if (d.post?.a === p.id) ev.push([d.t, `${nome} assegnata${d.post.da ? ' · da ' + esc(base(d.post.da)?.nome || '?') : ''}`]);
+    if (d.post?.da === p.id) ev.push([d.t, `${nome} ${d.post.a ? 'partita verso ' + esc(base(d.post.a)?.nome || '?') : 'uscita dalla postazione'}`]);
+    if (d.arrivo === p.id) ev.push([d.t, `${nome} <b>ha raggiunto la postazione</b>`]);
+  }
+  ev.sort((a, b) => b[0] - a[0]);
+  return `<details class="reg" data-reg="${p.id}" ${regAperti.has(p.id) ? 'open' : ''}><summary>Registro (${ev.length})</summary>
+    ${ev.length ? ev.map(([t, h]) => `<div class="voce riga"><time>${ora(t)}</time><div style="flex:1">${h}</div></div>`).join('') : '<p class="muted" style="margin:6px 0 0">Ancora nessun movimento.</p>'}</details>`;
 }
 
 function baseForm(p) {
@@ -1091,7 +1137,7 @@ function viewSquadre() {
   const ok = lastCreated && squadra(lastCreated.id);
   const elenco = ordinate.filter((s) => !filtro || (filtro === 'silenti' ? silente(s) : (s.stato || 'disponibile') === filtro));
   return `<div class="top-acts">${btn.act('wizard-new', '', 'piu', 'Nuova squadra', '')}${btn.act('msg', '', 'msg', 'Messaggio a tutte')}</div>
-  ${riepilogo()}${ultimiMessaggi()}
+  ${proposteArchivio()}${riepilogo()}${ultimiMessaggi()}
   ${ok ? `<div class="hint" role="status" style="background:#dcfce7;color:#166534">${ico('check')}<span>Creata <b>${esc(lastCreated.nome)}</b> · <span class="code">${esc(lastCreated.codice)}</span></span>${btn.act('qr-inv', lastCreated.id, 'qr', 'QR invito')}</div>` : ''}
   ${elenco.map(squadraCard).join('') || `<p class="muted">${filtro ? 'Nessuna squadra con questo filtro.' : 'Nessuna squadra.'}</p>`}
   ${archiviate()}`;
@@ -1114,6 +1160,13 @@ function riepilogo() {
     <div class="mini" style="align-items:center"><span><b>${persone(sq)}</b> ${persone(sq) === 1 ? 'persona' : 'persone'}</span><span><b>${inServ}</b> in servizio</span><span><b>${mezzi}</b> ${mezzi === 1 ? 'mezzo' : 'mezzi'}</span>
       ${zitte ? `<button type="button" class="small warn" data-act="filtro" data-id="silenti" aria-pressed="${filtro === 'silenti'}">${ico('orologio')}${zitte} senza notizie da 30 min</button>` : ''}</div>
     ${filtro ? `<div class="acts" style="margin-top:8px"><span class="muted">Filtro attivo</span>${btn.act('filtro', '', '', 'Mostra tutte', 'light small')}</div>` : ''}</div>`;
+}
+
+// una squadra fuori servizio non serve più nell'elenco: si propone al COC di archiviarla
+function proposteArchivio() {
+  return state.squadre.filter((s) => s.stato === 'fuori' && !scartate.has(s.id)).map((s) => `<div class="card"><div class="head"><span class="ico" style="--c:#94a3b8">${ico('archivio')}</span>
+    <div class="t"><b>${esc(s.nome)} è fuori servizio</b><small>Archiviarla? Esce da elenco e mappa; si può ripristinare.</small></div></div>
+    <div class="acts">${btn.act('arch-sq', s.id, 'archivio', 'Archivia', '')}${btn.act('arch-no', s.id, '', 'Non ora', 'light')}</div></div>`).join('');
 }
 
 function ultimiMessaggi() {
@@ -1334,11 +1387,9 @@ function squadraCard(s) {
   const coc = state.ruolo === 'coc', p = base(s.postazione_id), id = s.id;
   const dove = p ? `<span style="color:${esc(p.colore)};vertical-align:-3px">${ico(p.icona)}</span> ${esc(p.nome)}` : '<span class="muted">nessuna</span>';
   const head = `${dot(s)}<div class="t"><b>${esc(s.nome)}</b><small>${esc(stato(s)[0])} · ${p ? esc(p.nome) : 'senza postazione'}</small>
-      ${coc && s.posizione ? `<span class="posatt">${ico('pin')}${esc(s.posizione)}</span>` : ''}
       ${coc ? `<span class="sub">${aggTxt(s)}${online(s)}<span class="code code-m" title="Codice d'accesso">${esc(s.codice)}</span></span>` : ''}</div>
     `;
   const body = `<dl>${riga(id, 'nome', 'Nome', esc(s.nome))}<dt>Postazione</dt><dd>${dove}</dd>
-      ${coc ? riga(id, 'posizione', 'Adesso', s.posizione ? `<b>${esc(s.posizione)}</b>` : vuoto) : ''}
       ${riga(id, 'codice_id', 'Codice', esc(s.codice_id) || vuoto)}
       ${riga(id, 'tipologia', 'Tipologia', esc(s.tipologia) || vuoto)}
       ${riga(id, 'provenienza', 'Comune', esc(s.provenienza) || vuoto)}
@@ -1348,7 +1399,7 @@ function squadraCard(s) {
       ${riga(id, 'mezzi', 'Mezzi', elenco(s.mezzi))}${riga(id, 'attrezzi', 'Attrezzi', elenco(s.attrezzi))}
       ${coc && s.gps ? `<dt>GPS</dt><dd class="f"><span>${fa(s.gps.t)}${s.gps.acc ? ' · ±' + s.gps.acc + ' m' : ''}</span>${btn.act('go-gps', id, 'centra', 'Mostra', 'light small')}</dd>` : ''}</dl>
     ${presenzeBox(s)}
-    ${coc ? `<div class="acts">${btn.act('q-stato', id, '', `${dot(s)}Stato`)}${btn.act('q-post', id, 'pin', 'Postazione')}${btn.act('msg', id, 'msg', 'Messaggio')}</div>
+    ${coc ? `<div class="acts">${btn.act('q-stato', id, '', `${dot(s)}Stato`)}${s.stato === 'fuori' ? '' : btn.act('q-post', id, 'pin', 'Postazione')}${btn.act('msg', id, 'msg', 'Messaggio')}</div>
     <div class="acts" style="margin-top:6px">${p ? btn.maps(p) : ''}${btn.act('qr-inv', id, 'qr', 'Invito')}${btn.act('scheda', id, 'stampa', 'Scheda PDF')}
       <span class="right">${btn.act('new-code', id, 'chiave', 'Nuovo codice', 'danger small')}${btn.act('arch-sq', id, 'archivio', 'Archivia', 'light small')}</span></div>`
     : `<div class="acts">${btn.act('wizard', id, 'modifica', 'Rivedi tutto passo passo', 'light small')}</div>`}`;
@@ -1398,7 +1449,7 @@ const WZ = [
   { k: 'membri', t: "Chi c'è in squadra?", h: 'Scrivi nome e cognome e tocca «Aggiungi». Ripeti per ogni persona.' },
   { k: 'mezzi', t: 'Quali mezzi avete?', tc: 'Quali mezzi ha?', h: 'Tocca un suggerimento oppure scrivilo. Se non ce ne sono, tocca «Avanti».' },
   { k: 'attrezzi', t: 'Quali attrezzi avete?', tc: 'Quali attrezzi ha?', h: 'Tocca un suggerimento oppure scrivilo. Se non ce ne sono, tocca «Avanti».' },
-  { k: 'postazione_id', t: 'Dove siete?', tc: 'In quale postazione va?', h: 'Scegli la postazione in cui vi trovate adesso.', hc: 'Si può decidere anche più tardi.' },
+  { k: 'postazione_id', t: 'Dove siete?', tc: 'In quale postazione va?', h: 'Scegli la postazione in cui vi trovate adesso.', hc: 'Parte dalla sede COC: cambiala solo se serve.' },
   { k: 'fine', t: 'Controlla e invia', h: 'Se è tutto giusto, tocca «Invia al COC».', tc: 'Controlla e crea', hc: 'Se è tutto giusto, tocca «Crea squadra».' },
 ];
 const STATI_AIUTO = { disponibile: 'Pronti per un intervento', impegnata: 'Sta lavorando adesso',
@@ -1411,7 +1462,7 @@ const SUGG = {
 const TIPOLOGIE = ['ANC', 'ANA', 'Comunale', 'Associazione Nazionale Bersaglieri', 'ANPS', 'Altra associazione d\'arma', 'Croce Rossa Italiana', 'Pubblica assistenza (ANPAS, Misericordie)',
   'Soccorso alpino (CNSAS)', 'Radioamatori', 'Cinofili', 'Scout', 'Altra organizzazione di volontariato'];
 const nomeComposto = (d) => d.nome || [d.tipologia, d.provenienza, d.codice_id].filter(Boolean).join(' ');
-const VUOTA = { nome: '', codice_id: '', tipologia: '', provenienza: '', posizione: '', stato: 'disponibile', capo: '', telefono: '', membri: [], mezzi: [], attrezzi: [], postazione_id: '' };
+const VUOTA = { nome: '', codice_id: '', tipologia: '', provenienza: '', stato: 'disponibile', capo: '', telefono: '', membri: [], mezzi: [], attrezzi: [], postazione_id: 'coc' };
 
 // Scheda «Modulo accreditamento squadra» della Regione: dalle righe di testo del PDF ricava i dati della squadra.
 // Le righe arrivano con « | » tra una colonna e l'altra (vedi righePdf). Codici fiscali e telefoni dei singoli
@@ -1491,7 +1542,7 @@ function openWizard(mode) {
   const s = mode === 'mia' ? state.squadre[0] : VUOTA;
   wiz = { mode, step: 0, ret: false, steps: WZ.filter((x) => !x.solo || x.solo === mode), done: null,
     d: { stato: s.stato || 'disponibile', capo: s.capo, telefono: s.telefono, membri: [...s.membri],
-      mezzi: [...s.mezzi], attrezzi: [...s.attrezzi], postazione_id: s.postazione_id || '' } };
+      mezzi: [...s.mezzi], attrezzi: [...s.attrezzi], postazione_id: mode === 'mia' ? s.postazione_id || '' : 'coc' } }; // una squadra nuova parte dalla sede COC
   if (mode === 'nuova') Object.assign(wiz.d, { nome: '', codice_id: '', tipologia: '', provenienza: '' });
   $('wizard').classList.add('on');
   renderWizard();
@@ -1519,7 +1570,7 @@ function wzBody(k) {
     <span class="dot" style="background:${c}"></span><span>${l}<small>${STATI_AIUTO[v]}</small></span></button>`).join('');
   if (k === 'capo') return `<label>Nome e cognome<input data-f="capo" value="${esc(d.capo)}" autocomplete="${wiz.mode === 'mia' ? 'name' : 'off'}"></label>
     <label>Numero di telefono<input data-f="telefono" type="tel" inputmode="tel" value="${esc(d.telefono)}" autocomplete="${wiz.mode === 'mia' ? 'tel' : 'off'}"></label>`;
-  if (k === 'postazione_id') return [...postazioni(), { id: '', nome: wiz.mode === 'mia' ? 'Non siamo in una postazione' : 'Decido più tardi', icona: 'pin', colore: '#94a3b8' }]
+  if (k === 'postazione_id') return [...postazioni(), ...(wiz.mode === 'mia' ? [{ id: '', nome: 'Non siamo in una postazione', icona: 'pin', colore: '#94a3b8' }] : [])]
     .map((p) => `<button type="button" class="opt-big" data-w="pick" data-f="postazione_id" data-v="${p.id}" aria-pressed="${d.postazione_id === p.id}">
       <span class="ico" style="--c:${esc(p.colore)}">${ico(p.icona)}</span><span>${esc(p.nome)}${p.note ? `<small>${esc(p.note)}</small>` : ''}</span></button>`).join('');
   if (k === 'fine') {
@@ -1716,7 +1767,6 @@ document.addEventListener('click', async (e) => {
       `Fallo inquadrare a chi deve entrare, oppure dagli il codice<br><b>${esc(s.codice)}</b>`);
     else if (act === 'add-base') { mostraMappa(); addingBase = true; editing = null; document.body.classList.add('adding'); render(); }
     else if (act === 'ef') openField(id, b.dataset.k);
-    else if (act === 'pos-qui') await quickSet(id, 'posizione', 'In postazione', s.posizione || '');
     else if (act === 'filtro') { filtro = !id || filtro === id ? null : id; render(); }
     else if (act === 'msg') { sheet = { msg: id }; sheetForm('msg', id ? 'Messaggio a ' + esc(s.nome) : 'Messaggio a tutte le squadre',
       id ? 'La squadra lo vede in evidenza e conferma con «Ricevuto».' : 'Ogni squadra lo vede in evidenza e conferma con «Ricevuto».',
@@ -1758,6 +1808,8 @@ document.addEventListener('click', async (e) => {
       mostraIn(card, true); card?.classList.add('flash');
     }
     else if (act === 'del-base' && confirm(`Eliminare la postazione "${p.nome}"? Le sue squadre restano senza postazione.`)) { await api('DELETE', 'postazioni/' + id); editing = null; await reload(); }
+    else if (act === 'arrivata') await quickSet(id, 'stato', 'impegnata', 'trasferimento');
+    else if (act === 'arch-no') { scartate.add(id); render(); }
     else if (act === 'arch-sq' && confirm(`Archiviare la squadra "${s.nome}"?\n\nEsce dall'elenco e dalla mappa, chi è in servizio risulta uscito e il codice d'accesso smette di funzionare. Dati e diario restano: si può ripristinare da «Archiviate», in fondo alla lista.`)) {
       await api('POST', 'squadre/' + id + '/archivia'); aperte.delete(id); editing = null; await reload(); toast(`${s.nome} archiviata`);
     }
@@ -1771,6 +1823,7 @@ document.addEventListener('toggle', (e) => { // 'toggle' non risale: si ascolta 
   const id = e.target.matches?.('details.sq') && e.target.dataset.card;
   if (id) e.target.open ? aperte.add(id) : aperte.delete(id);
   else if (e.target.matches?.("details.arch")) archAperta = e.target.open;
+  else if (e.target.matches?.("details.reg")) e.target.open ? regAperti.add(e.target.dataset.reg) : regAperti.delete(e.target.dataset.reg);
 }, true);
 document.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.chip')) { e.preventDefault(); e.target.click(); } });
 document.addEventListener('change', (e) => {
@@ -1829,7 +1882,7 @@ document.addEventListener('drop', (e) => {
   const z = e.target.closest?.('.zone'); if (!z) return;
   e.preventDefault(); z.classList.remove('over');
   const sid = e.dataTransfer.getData('text/plain');
-  if (sid && (squadra(sid)?.postazione_id || '') !== z.dataset.zone) assign(sid, z.dataset.zone || null);
+  if (sid && squadra(sid)?.stato !== 'fuori' && (squadra(sid)?.postazione_id || '') !== z.dataset.zone) assign(sid, z.dataset.zone || null);
 });
 
 // Avvio: link d'invito (?codice=...) oppure sessione salvata

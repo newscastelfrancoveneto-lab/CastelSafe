@@ -100,12 +100,44 @@ try:
     assert call("POST", "posizione", {"lat": 45.6, "lon": 11.9, "acc": 12}, sq)[1]["acc"] == 12
     assert call("POST", "posizione", {"lat": "x", "lon": 1}, sq)[0] == 400
     assert "gps" not in call("GET", "stato", tok=sq)[1]["altre"][0]
-    assert call("POST", "presenze", {"nome": "Anna", "azione": "entra"}, sq)[0] == 200
+    sq_stato = lambda sid: next(s for s in call("GET", "stato", tok=coc)[1]["squadre"] if s["id"] == sid)["stato"]
+    ap = lambda sid: [x for x in call("GET", "stato", tok=coc)[1]["presenze"] if x["sid"] == sid and not x["uscita"]]
+    assert len(ap(s1["id"])) == 2  # squadra attiva: tutti in servizio dalla creazione
     assert call("POST", "presenze", {"nome": "Anna", "azione": "entra"}, sq)[0] == 400  # già in servizio
     assert call("POST", "presenze", {"nome": "Sconosciuto", "azione": "entra"}, sq)[0] == 400
+    assert call("POST", "presenze", {"nome": "Anna", "azione": "esce"}, sq)[0] == 200 and sq_stato(s1["id"]) != "fuori"
     assert call("POST", "presenze", {"sid": s1["id"], "nome": "*", "azione": "esce"}, coc)[0] == 200
+    assert not ap(s1["id"]) and sq_stato(s1["id"]) == "fuori"  # l'ultimo è uscito: fuori servizio
     pr = call("GET", "stato", tok=coc)[1]["presenze"]
-    assert len(pr) == 1 and pr[0]["uscita"]
+    assert len(pr) == 2 and all(x["uscita"] for x in pr)
+    # fuori servizio = fine servizio per tutti; una squadra creata fuori servizio non ha presenze
+    sz = call("POST", "squadre", {"nome": "Z", "membri": ["X", "Y"], "stato": "trasferimento"}, coc)[1]
+    assert len(ap(sz["id"])) == 2
+    assert next(s for s in call("GET", "stato", tok=coc)[1]["squadre"] if s["id"] == sz["id"])["postazione_id"] == "coc"
+    call("PUT", f"squadre/{sz['id']}", {"stato": "fuori"}, coc)
+    assert not ap(sz["id"])
+    assert next(s for s in call("GET", "stato", tok=coc)[1]["squadre"] if s["id"] == sz["id"])["postazione_id"] is None  # fuori servizio: senza postazione
+    call("POST", "presenze", {"sid": sz["id"], "nome": "X", "azione": "entra"}, coc)  # una persona basta: torna disponibile
+    assert sq_stato(sz["id"]) == "disponibile" and len(ap(sz["id"])) == 1
+    sf = call("POST", "squadre", {"nome": "F", "membri": ["X"], "stato": "fuori"}, coc)[1]
+    assert not ap(sf["id"]) and sf["postazione_id"] is None  # creata fuori servizio: senza postazione
+    assert call("PUT", f"squadre/{sf['id']}", {"postazione_id": p["id"]}, coc)[0] == 400  # fuori servizio: niente postazione
+    tf = call("POST", "login", {"codice": sf["codice"]}, None)[1]["token"]
+    assert call("PUT", "mia-squadra", {"postazione_id": p["id"], "motivo": "x"}, tf)[0] == 400
+    call("PUT", f"squadre/{sf['id']}", {"stato": "disponibile"}, coc)  # torna attiva: tutti in servizio
+    assert len(ap(sf["id"])) == 1
+    # ricevuta una postazione la squadra disponibile va in trasferimento; il GPS vicino alla postazione la mette in intervento
+    p2 = call("POST", "postazioni", {"nome": "Seconda", "lat": 45.7, "lon": 11.9}, coc)[1]
+    sg = call("POST", "squadre", {"nome": "G"}, coc)[1]
+    call("PUT", f"squadre/{sg['id']}", {"postazione_id": p2["id"]}, coc)
+    assert call("PUT", f"squadre/{sg['id']}", {"postazione_id": p["id"]}, coc)[1]["partenza_id"] == "coc"  # cambio di destinazione in viaggio: A resta la partenza
+    call("PUT", f"squadre/{sg['id']}", {"stato": "disponibile", "postazione_id": "coc"}, coc)
+    assert call("PUT", f"squadre/{sg['id']}", {"postazione_id": p["id"]}, coc)[1]["stato"] == "trasferimento"
+    tg = call("POST", "login", {"codice": sg["codice"]}, None)[1]["token"]
+    call("POST", "posizione", {"lat": p["lat"] + 0.01, "lon": p["lon"]}, tg)  # ~1 km
+    assert sq_stato(sg["id"]) == "trasferimento"
+    call("POST", "posizione", {"lat": p["lat"] + 0.0003, "lon": p["lon"]}, tg)  # ~33 m
+    assert sq_stato(sg["id"]) == "impegnata"
 
     # archiviare (anche con il vecchio DELETE) toglie la squadra dalle attive senza perderla, e si può ripristinare
     sq2 = call("POST", "login", {"codice": s2["codice"]}, None)[1]["token"]
