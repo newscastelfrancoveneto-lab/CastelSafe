@@ -566,6 +566,8 @@ def certificato():
 if __name__ == "__main__":
     srv = ThreadingHTTPServer(("0.0.0.0" if SICURA else "127.0.0.1", PORT), Handler)
     try:
+        if not HTTPS_PORT:
+            raise RuntimeError("disattivata (HTTPS_PORT=0): ci pensa il proxy, es. tailscale serve")
         if not certificato():
             raise RuntimeError("manca il pacchetto Python 'cryptography' (pip install cryptography)")
         srv_s = ThreadingHTTPServer(("0.0.0.0" if SICURA else "127.0.0.1", HTTPS_PORT), Handler)
