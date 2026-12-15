@@ -91,6 +91,24 @@ try:
     pr = call("GET", "stato", tok=coc)[1]["presenze"]
     assert len(pr) == 1 and pr[0]["uscita"]
 
+    # archiviare (anche con il vecchio DELETE) toglie la squadra dalle attive senza perderla, e si può ripristinare
+    sq2 = call("POST", "login", {"codice": s2["codice"]}, None)[1]["token"]
+    a = call("DELETE", f"squadre/{s2['id']}", None, coc)
+    assert a[0] == 200 and a[1]["archiviata"] and a[1]["postazione_id"] is None and a[1]["nome"] == "B"
+    st = call("GET", "stato", tok=coc)[1]
+    assert s2["id"] not in [s["id"] for s in st["squadre"]] and [s["id"] for s in st["archiviate"]] == [s2["id"]]
+    assert st["diario"][-1]["testo"] == "Squadra archiviata"
+    assert call("GET", "stato", tok=sq2)[0] == 401  # la sua sessione è chiusa
+    assert call("POST", "login", {"codice": s2["codice"]}, None)[0] == 403  # e non può rientrare
+    assert all(x["nome"] != "B" for x in call("GET", "stato", tok=sq)[1]["altre"])
+    assert call("POST", f"squadre/{s2['id']}/archivia", None, sq)[0] == 403
+    assert call("POST", f"squadre/{s2['id']}/archivia", None, coc)[1]["archiviata"] == a[1]["archiviata"]  # già archiviata
+    rp = call("POST", f"squadre/{s2['id']}/ripristina", None, coc)[1]
+    assert rp["archiviata"] is None and rp["codice"] == s2["codice"]
+    st = call("GET", "stato", tok=coc)[1]
+    assert s2["id"] in [s["id"] for s in st["squadre"]] and not st["archiviate"]
+    assert call("POST", "login", {"codice": s2["codice"]}, None)[0] == 200
+
     call("POST", f"squadre/{s1['id']}/nuovo-codice", None, coc)
     assert call("GET", "stato", tok=sq)[0] == 401  # vecchia sessione revocata
     call("DELETE", f"postazioni/{p['id']}", None, coc)

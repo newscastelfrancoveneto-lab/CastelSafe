@@ -95,6 +95,7 @@ def load():
             sq.setdefault("stato", "disponibile")
             sq.setdefault("aggiornata", None)
             sq.setdefault("gps", None)
+            sq.setdefault("archiviata", None)
             if sq.get("capo") and sq["capo"] not in sq["membri"]:
                 sq["membri"].insert(0, sq["capo"])
         return db
@@ -368,6 +369,8 @@ class Handler(SimpleHTTPRequestHandler):
                 if not sq:
                     ERRORI[ip].append(t0)
                     return 401, {"errore": "Codice squadra non valido"}, False
+                if sq.get("archiviata"):
+                    return 403, {"errore": "Squadra archiviata: chiedi alla sala operativa"}, False
                 sess = {"ruolo": "squadra", "squadra_id": sq["id"]}
             ERRORI.pop(ip, None)
             tok = secrets.token_urlsafe(24)
@@ -387,15 +390,16 @@ class Handler(SimpleHTTPRequestHandler):
         if parts == ["stato"] and m == "GET":
             if mia:
                 VISTO[mia["id"]] = now()
-            squadre = db["squadre"] if coc else [mia]
+            attive = [s for s in db["squadre"] if not s.get("archiviata")]
+            squadre = attive if coc else [mia]
             # le altre squadre: solo nome e postazione, senza codici né telefoni
             altre = [] if coc else [
                 {"nome": s["nome"], "provenienza": s["provenienza"], "postazione_id": s["postazione_id"],
                  "stato": s["stato"], "mezzi": s["mezzi"],
                  "n_membri": len(s["membri"])}
-                for s in db["squadre"] if s["id"] != sess["squadra_id"]]
+                for s in attive if s["id"] != sess["squadra_id"]]
             if coc:
-                extra = {"diario": db["diario"][-500:], "messaggi": db["messaggi"][-200:], "richieste": db["richieste"][-300:],
+                extra = {"archiviate": [s for s in db["squadre"] if s.get("archiviata")], "diario": db["diario"][-500:], "messaggi": db["messaggi"][-200:], "richieste": db["richieste"][-300:],
                          "presenze": db["presenze"], "visto": VISTO, "ora": now()}
             else:  # la squadra vede solo le sue cose
                 sid = mia["id"]
@@ -524,11 +528,21 @@ class Handler(SimpleHTTPRequestHandler):
             if m == "PUT":
                 aggiorna(db, s, squadra_fields(self.body(), db, s), chi)
                 return 200, s, True
-            if m == "DELETE":
-                db["squadre"].remove(s)
-                log(db, s, "Squadra eliminata", chi)
-                db["sessioni"] = {k: v for k, v in db["sessioni"].items() if v.get("squadra_id") != s["id"]}
-                return 200, {}, True
+            # una squadra non si elimina: si archivia (anche le app vecchie che chiedono DELETE) e si può ripristinare
+            if m == "DELETE" or (m == "POST" and parts[2:] == ["archivia"]):
+                if not s.get("archiviata"):
+                    for p in db["presenze"]:  # chi era ancora in servizio esce adesso
+                        if p["sid"] == s["id"] and not p["uscita"]:
+                            p["uscita"] = now()
+                    s.update(archiviata=now(), postazione_id=None, gps=None)
+                    log(db, s, "Squadra archiviata", chi)
+                    db["sessioni"] = {k: v for k, v in db["sessioni"].items() if v.get("squadra_id") != s["id"]}
+                return 200, s, True
+            if m == "POST" and parts[2:] == ["ripristina"]:
+                if s.get("archiviata"):
+                    s.update(archiviata=None, aggiornata=now())
+                    log(db, s, "Squadra ripristinata dall'archivio", chi)
+                return 200, s, True
             if m == "POST" and parts[2:] == ["nuovo-codice"]:
                 s["codice"] = new_code(db)
                 log(db, s, "Nuovo codice d'accesso: la squadra deve rientrare", chi)

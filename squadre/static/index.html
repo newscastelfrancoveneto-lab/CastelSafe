@@ -97,7 +97,11 @@
   .tabs button[aria-selected=true] { color: var(--primary); border-bottom-color: var(--primary); }
   .tabs .solo-mobile, .tabs.solo-mobile { display: none; }
 
-  details.sq > summary { list-style: none; cursor: pointer; }
+  details.sq > summary, details.arch > summary { list-style: none; cursor: pointer; }
+  details.arch > summary::-webkit-details-marker { display: none; }
+  details.arch[open] > summary .chev { transform: rotate(180deg); }
+  details.arch .riga-arch { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid #eef2f6; }
+  details.arch .riga-arch > div { flex: 1; min-width: 0; }
   details.sq > summary::-webkit-details-marker { display: none; }
   details.sq > summary { align-items: flex-start; gap: 8px; }
   details.sq > summary > .dot { margin-top: 6px; }
@@ -270,7 +274,10 @@
   .leaflet-popup-content-wrapper { border-radius: var(--radius-md); box-shadow: var(--shadow-float); }
   .leaflet-popup-content { margin: 13px 15px; font: 14px 'Inter', 'Segoe UI', system-ui, sans-serif; min-width: 210px; }
   .leaflet-popup-content .pl { list-style: none; padding: 0; margin: 8px 0; }
-  .leaflet-popup-content .pl li { display: flex; gap: 7px; align-items: center; margin: 4px 0; }
+  .leaflet-popup-content .pl li { display: flex; gap: 7px; align-items: baseline; margin: 6px 0; line-height: 1.35; }
+  .leaflet-popup-content .pl li > .dot { flex: none; align-self: flex-start; margin-top: 4px; }
+  .leaflet-popup-content .pl li > button.vnome { flex: 1; min-width: 0; display: block; text-align: left; font-weight: 600; border-radius: 4px; }
+  .leaflet-popup-content .pl li > .muted { flex: none; white-space: nowrap; }
   .leaflet-popup-content select { margin: 4px 0 0; }
   .leaflet-popup-content .acts { margin-top: 8px; }
   .leaflet-popup-content a.btn { color: #fff; } .leaflet-popup-content a.btn.light { color: var(--text-main); }
@@ -308,8 +315,8 @@
   .chi.dasq { background: #dbeafe; color: #1d4ed8; }
   .diario-top { display: flex; gap: 8px; align-items: center; margin: -14px -14px 12px; padding: 14px 14px 10px; position: sticky; top: -14px; z-index: 5; background: var(--bg-body); }
   .voce.dasq { border-left: 3px solid #60a5fa; padding-left: 9px; margin-left: -12px; }
-  .vnome { background: none; border: 0; padding: 0; min-height: 0; font: inherit; font-weight: 700; color: var(--text-main); cursor: pointer; box-shadow: none; }
-  .vnome:hover { color: var(--primary); text-decoration: underline; }
+  button.vnome, button.vnome:hover { background: none; border: 0; padding: 0; min-height: 0; font: inherit; font-weight: 700; color: var(--text-main); cursor: pointer; box-shadow: none; }
+  button.vnome:hover, button.vnome:focus-visible { color: var(--primary); text-decoration: underline; }
   .diario-top select { flex: 1; min-width: 0; margin: 0; }
   .diario-top .btn { flex: none; }
   .voce:first-child, .giorno + .voce { border-top: 0; }
@@ -442,6 +449,7 @@ const ICON_SVG = {
   persona: '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
   pin: '<path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>',
   elimina: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/>',
+  archivio: '<path d="M3 4h18v4H3zM5 8v12h14V8M10 12h4"/>',
   chiave: '<circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3 21 2M16 7l3 3M18.5 4.5l2 2"/>',
   esci: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
   check: '<path d="M20 6 9 17l-5-5"/>',
@@ -1084,7 +1092,16 @@ function viewSquadre() {
   return `<div class="top-acts">${btn.act('wizard-new', '', 'piu', 'Nuova squadra', '')}${btn.act('msg', '', 'msg', 'Messaggio a tutte')}</div>
   ${riepilogo()}${ultimiMessaggi()}
   ${ok ? `<div class="hint" role="status" style="background:#dcfce7;color:#166534">${ico('check')}<span>Creata <b>${esc(lastCreated.nome)}</b> · <span class="code">${esc(lastCreated.codice)}</span></span>${btn.act('qr-inv', lastCreated.id, 'qr', 'QR invito')}</div>` : ''}
-  ${elenco.map(squadraCard).join('') || `<p class="muted">${filtro ? 'Nessuna squadra con questo filtro.' : 'Nessuna squadra.'}</p>`}`;
+  ${elenco.map(squadraCard).join('') || `<p class="muted">${filtro ? 'Nessuna squadra con questo filtro.' : 'Nessuna squadra.'}</p>`}
+  ${archiviate()}`;
+}
+
+// squadre archiviate (al posto dell'eliminazione): fuori dalle liste e dalla mappa, si possono ripristinare
+function archiviate() {
+  const a = [...(state.archiviate || [])].sort((x, y) => (y.archiviata || 0) - (x.archiviata || 0));
+  if (!a.length) return '';
+  return `<details class="card arch"><summary class="head">${ico('archivio')}<div class="t"><b>Archiviate (${a.length})</b><small>Squadre tolte dall'elenco: si possono ripristinare</small></div><span class="chev">${ico('giu')}</span></summary>
+    ${a.map((s) => `<div class="riga-arch"><div><b>${esc(s.nome)}</b><br><small class="muted">${esc(s.provenienza || '')}${s.provenienza ? ' · ' : ''}${plur(s.membri.length, 'persona', 'persone')} · archiviata ${ora(s.archiviata)}</small></div>${btn.act('ripr-sq', s.id, '', 'Ripristina', 'light small')}</div>`).join('')}</details>`;
 }
 
 function riepilogo() {
@@ -1105,7 +1122,7 @@ function ultimiMessaggi() {
     const a = m.a ? squadra(m.a) : null, n = Object.keys(m.letti).filter((sid) => squadra(sid)).length; // solo squadre ancora esistenti
     const letto = m.a ? (m.letti[m.a] ? `<span class="stato-r ok">Ricevuto ${ora(m.letti[m.a])}</span>` : '<span class="stato-r">Non ancora letto</span>')
       : `<span class="stato-r${n >= state.squadre.length ? ' ok' : ''}">Letto da ${n}/${state.squadre.length}</span>`;
-    return `<div class="voce"><time>${ora(m.t)}</time><div style="flex:1"><b>${m.a ? esc(a?.nome || 'squadra eliminata') : 'Tutte le squadre'}</b> ${letto}<br>${esc(m.testo)}</div></div>`;
+    return `<div class="voce"><time>${ora(m.t)}</time><div style="flex:1"><b>${m.a ? esc(a?.nome || ((x) => x ? x.nome + ' (archiviata)' : 'squadra eliminata')((state.archiviate || []).find((s) => s.id === m.a))) : 'Tutte le squadre'}</b> ${letto}<br>${esc(m.testo)}</div></div>`;
   }).join('')}</div>`;
 }
 
@@ -1327,7 +1344,7 @@ function squadraCard(s) {
     ${presenzeBox(s)}
     ${coc ? `<div class="acts">${btn.act('q-stato', id, '', `${dot(s)}Stato`)}${btn.act('q-post', id, 'pin', 'Postazione')}${btn.act('msg', id, 'msg', 'Messaggio')}</div>
     <div class="acts" style="margin-top:6px">${p ? btn.maps(p) : ''}${btn.act('qr-inv', id, 'qr', 'Invito')}${btn.act('scheda', id, 'stampa', 'Scheda PDF')}
-      <span class="right">${btn.act('new-code', id, 'chiave', 'Nuovo codice', 'danger small')}${btn.act('del-sq', id, 'elimina', 'Elimina', 'danger small')}</span></div>`
+      <span class="right">${btn.act('new-code', id, 'chiave', 'Nuovo codice', 'danger small')}${btn.act('arch-sq', id, 'archivio', 'Archivia', 'light small')}</span></div>`
     : `<div class="acts">${btn.act('wizard', id, 'modifica', 'Rivedi tutto passo passo', 'light small')}</div>`}`;
   // nel COC la scheda è chiusa (nome, stato, postazione) e si apre con un tocco
   return coc ? `<details class="card sq" data-card="${id}" ${aperte.has(id) ? 'open' : ''}><summary class="head">${head}${btn.tels([[`${s.nome} · capo ${s.capo || ''}`.trim(), s.telefono]], '', 'round light')}<span class="chev">${ico('giu')}</span></summary>${body}</details>`
@@ -1720,7 +1737,12 @@ document.addEventListener('click', async (e) => {
       mostraIn(card, true); card?.classList.add('flash');
     }
     else if (act === 'del-base' && confirm(`Eliminare la postazione "${p.nome}"? Le sue squadre restano senza postazione.`)) { await api('DELETE', 'postazioni/' + id); editing = null; await reload(); }
-    else if (act === 'del-sq' && confirm(`Eliminare la squadra "${s.nome}"?`)) { await api('DELETE', 'squadre/' + id); editing = null; await reload(); }
+    else if (act === 'arch-sq' && confirm(`Archiviare la squadra "${s.nome}"?\n\nEsce dall'elenco e dalla mappa, chi è in servizio risulta uscito e il codice d'accesso smette di funzionare. Dati e diario restano: si può ripristinare da «Archiviate», in fondo alla lista.`)) {
+      await api('POST', 'squadre/' + id + '/archivia'); aperte.delete(id); editing = null; await reload(); toast(`${s.nome} archiviata`);
+    }
+    else if (act === 'ripr-sq') {
+      const r = await api('POST', 'squadre/' + id + '/ripristina'); await reload(); toast(`${r.nome} ripristinata`);
+    }
     else if (act === 'new-code' && confirm('Il vecchio codice smetterà di funzionare e la squadra dovrà rientrare. Continuare?')) { await api('POST', `squadre/${id}/nuovo-codice`); editing = null; await reload(); }
   } catch (err) { alert(err.message); }
 });
