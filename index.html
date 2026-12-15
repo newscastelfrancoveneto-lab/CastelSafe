@@ -1338,15 +1338,23 @@
       border-radius: 0 0 24px 24px;
     }
     #allerta-bar.visible { display: flex; align-items: center; gap: 12px; }
-    #allerta-bar-inner { display: flex; justify-content: center; align-items: center; gap: 8px; flex: 1; flex-wrap: wrap; }
-  @media (max-width: 380px) {
-    #allerta-bar-inner { gap: 6px; }
-    .allerta-bollino-wrap { font-size: 0.72rem; gap: 4px; }
-    .allerta-bollino { width: 12px; height: 12px; }
-    #allerta-bar { padding: 8px 10px; }
+    /* Sempre su una riga: con 7 tipi di allerta (neve e ghiaccio compresi) la
+       barra andava a capo sugli smartphone. I bollini si distribuiscono nello
+       spazio e, sugli schermi stretti, rimpiccioliscono invece di andare a capo. */
+    #allerta-bar-inner { display: flex; justify-content: space-evenly; align-items: center; gap: 4px; flex: 1; flex-wrap: nowrap; min-width: 0; }
+  @media (max-width: 560px) {
+    #allerta-bar { padding: 8px 12px; gap: 6px; }
     .allerta-open-label { display: none; }
+    #allerta-bar .allerta-bollino-wrap { gap: 4px; }
   }
-    .allerta-bollino-wrap { display: flex; align-items: center; gap: 6px; font-size: 0.8rem; font-weight: 600; color: #fff; }
+  @media (max-width: 360px) {
+    #allerta-bar { padding: 7px 8px; gap: 4px; }
+    #allerta-bar-inner { gap: 2px; }
+    #allerta-bar .allerta-bollino-wrap { gap: 2px; }
+    #allerta-bar .allerta-bollino { width: 11px; height: 11px; }
+    #allerta-bar .allerta-ico { width: 15px; height: 15px; }
+  }
+    .allerta-bollino-wrap { display: flex; align-items: center; gap: 6px; font-size: 0.8rem; font-weight: 600; color: #fff; flex-shrink: 0; }
     .allerta-ico { width: 18px; height: 18px; flex-shrink: 0; fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 1px 1px rgba(0,0,0,.35)); }
     /* Doppio bordo (chiaro + scuro): un bordo di un solo colore sparisce
        quando il pallino ha lo stesso colore della barra (es. giallo su
