@@ -1390,8 +1390,9 @@ const VUOTA = { nome: '', provenienza: '', posizione: '', stato: 'disponibile', 
 function leggiScheda(righe) {
   const r = righe.map((l) => l.replace(/[ \t]+/g, ' ').trim()).filter(Boolean);
   const piatta = (l) => l.replace(/ \| /g, ' ');
-  const riga = (l) => piatta(l).match(/^\d+ (.+?) [A-Z0-9]{16} (\S+) \d{2}\/\d{2}\/\d{4}/);
-  const persone = r.map(riga).filter(Boolean).map((m) => ({ nome: m[1], tel: m[2].replace(/[^\d+]/g, '') }));
+  // codice fiscale riconosciuto dalla forma: la riga si legge anche con colonne attaccate o senza telefono
+  const riga = (l) => piatta(l).match(/^\d{1,3} ?(.+?) ?[A-Z]{6}[0-9LMNPQRSTUV]{2}[A-EHLMPR-T][0-9LMNPQRSTUV]{2}[A-Z][0-9LMNPQRSTUV]{3}[A-Z] ?([+\d][\d .\-\/]*?)? ?\d{2}\/\d{2}\/\d{4}/);
+  const persone = r.map(riga).filter(Boolean).map((m) => ({ nome: m[1], tel: (m[2] || '').replace(/[^\d+]/g, '') }));
   const nudo = (l) => l.replace(/[\s|]/g, ''); // nel PDF le intestazioni a volte hanno le lettere distanziate
   const iTab = r.findIndex((l) => /^NCOGNOME/i.test(nudo(l)));
   const testa = r.slice(0, iTab < 0 ? r.length : iTab);
