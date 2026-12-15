@@ -105,6 +105,7 @@
   .leaflet-container .map-btn { width: 44px; height: 44px; min-height: 0; padding: 0; border-radius: 50%; background: #fff; border: none; box-shadow: 0 4px 14px rgba(0,0,0,.14);
     color: var(--text-main); display: flex; align-items: center; justify-content: center; cursor: pointer; transition: background .2s, color .2s; }
   .leaflet-container .map-btn:hover { background: #f8fafc; color: var(--primary); }
+  .leaflet-container .map-btn[aria-pressed=true] { background: var(--primary); color: #fff; }
   .leaflet-container .map-btn:disabled { opacity: .5; }
   .user-location-icon { position: relative; pointer-events: none; }
   .user-location-dot { position: absolute; top: 50%; left: 50%; width: 14px; height: 14px; border-radius: 50%; background: #2563eb; border: 2.5px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.35); transform: translate(-50%, -50%); }
@@ -680,7 +681,10 @@ async function start() {
   $('login').hidden = $('loginBack').hidden = true; $('app').classList.add('on'); $('logoutBtn').hidden = $('csBtn').hidden = false; document.querySelector('header').classList.add('dentro');
   if (!map) {
     map = L.map('map', { zoomControl: false }).setView([45.6717, 11.9272], 14);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap' }).addTo(map);
+    const stradale = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap', maxZoom: 19 }).addTo(map);
+    const satellite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { attribution: 'Immagini © Esri', maxZoom: 19 });
+    let sat = localStorage.getItem('squadre-satellite') === '1';
+    const applicaSat = () => { (sat ? satellite : stradale).addTo(map); map.removeLayer(sat ? stradale : satellite); document.querySelector('.map-btn[title="Vista satellitare"]')?.setAttribute('aria-pressed', sat); };
     markers.addTo(map);
     map.on('click', onMapClick);
     map.on('popupopen', () => { popupAperto = true; }).on('popupclose', () => { popupAperto = false; });
@@ -690,6 +694,7 @@ async function start() {
       const SVG = (d) => `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
       [['Ingrandisci', SVG('<path d="M12 5v14M5 12h14"/>'), () => map.zoomIn()],
        ['Rimpicciolisci', SVG('<path d="M5 12h14"/>'), () => map.zoomOut()],
+       ['Vista satellitare', SVG('<path d="M12 2 2 7l10 5 10-5-10-5z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/>'), () => { sat = !sat; localStorage.setItem('squadre-satellite', sat ? '1' : '0'); applicaSat(); }],
        ['La mia posizione', SVG('<circle cx="12" cy="12" r="3" fill="currentColor"/><circle cx="12" cy="12" r="8"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/>'), (b) => { b.disabled = true; map.locate({ setView: true, maxZoom: 16 }); }],
       ].forEach(([label, svg, fn]) => {
         const b = L.DomUtil.create('button', 'map-btn', box);
@@ -701,6 +706,7 @@ async function start() {
     } });
     new Comandi({ position: 'topright' }).addTo(map);
     let io = null;
+    if (sat) applicaSat();
     const fineLocate = () => { const b = document.querySelector('.map-btn[title="La mia posizione"]'); if (b) b.disabled = false; };
     map.on('locationfound', (e) => {
       fineLocate();
