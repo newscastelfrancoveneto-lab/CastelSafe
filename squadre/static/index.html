@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#8d021f">
 <!-- da cambiare a ogni pubblicazione: è il numero che fa comparire «Nuova versione» nelle pagine già aperte -->
-<meta name="versione" content="2026-12-15-1">
+<meta name="versione" content="2026-12-15-2">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>CastelSafe - Gestione emergenze</title>
@@ -517,6 +517,7 @@ let editing = null;      // id della postazione in modifica: il resto è sola le
 let lastCreated = null;
 let wiz = null;          // procedura guidata della squadra: { step, d, ret }
 let okMsg = null;
+let archAperta = false; // la sezione Archiviate resta aperta agli aggiornamenti
 const aperte = new Set(); // schede squadra aperte nel COC: restano aperte agli aggiornamenti
 let filtro = null;       // filtro del riepilogo: uno stato oppure 'silenti'
 let diarioSq = '';       // filtro del diario per squadra
@@ -1100,7 +1101,7 @@ function viewSquadre() {
 function archiviate() {
   const a = [...(state.archiviate || [])].sort((x, y) => (y.archiviata || 0) - (x.archiviata || 0));
   if (!a.length) return '';
-  return `<details class="card arch"><summary class="head">${ico('archivio')}<div class="t"><b>Archiviate (${a.length})</b><small>Squadre tolte dall'elenco: si possono ripristinare</small></div><span class="chev">${ico('giu')}</span></summary>
+  return `<details class="card arch" ${archAperta ? "open" : ""}><summary class="head">${ico('archivio')}<div class="t"><b>Archiviate (${a.length})</b><small>Squadre tolte dall'elenco: si possono ripristinare</small></div><span class="chev">${ico('giu')}</span></summary>
     ${a.map((s) => `<div class="riga-arch"><div><b>${esc(s.nome)}</b><br><small class="muted">${esc(s.provenienza || '')}${s.provenienza ? ' · ' : ''}${plur(s.membri.length, 'persona', 'persone')} · archiviata ${ora(s.archiviata)}</small></div>${btn.act('ripr-sq', s.id, '', 'Ripristina', 'light small')}</div>`).join('')}</details>`;
 }
 
@@ -1749,6 +1750,7 @@ document.addEventListener('click', async (e) => {
 document.addEventListener('toggle', (e) => { // 'toggle' non risale: si ascolta in cattura
   const id = e.target.matches?.('details.sq') && e.target.dataset.card;
   if (id) e.target.open ? aperte.add(id) : aperte.delete(id);
+  else if (e.target.matches?.("details.arch")) archAperta = e.target.open;
 }, true);
 document.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.chip')) { e.preventDefault(); e.target.click(); } });
 document.addEventListener('change', (e) => {
