@@ -45,7 +45,7 @@ try:
     assert "codice" not in st["altre"][0] and "telefono" not in st["altre"][0]
     assert call("POST", "postazioni", {"lat": 1, "lon": 1}, sq)[0] == 403
     assert call("PUT", f"squadre/{s2['id']}", {"nome": "hack"}, sq)[0] == 403
-    assert call("PUT", "mia-squadra", {"nome": "A", "mezzi": ["Pickup"], "postazione_id": p["id"]}, sq)[1]["mezzi"] == ["Pickup"]
+    assert call("PUT", "mia-squadra", {"nome": "A", "mezzi": ["Pickup"]}, sq)[1]["mezzi"] == ["Pickup"]
 
     assert p["colore"] == "#1565c0" and p["icona"] == "casa"
     assert call("PUT", f"postazioni/{p['id']}", {"colore": "#C62828", "icona": "mezzi"}, coc)[1]["colore"] == "#c62828"
@@ -66,6 +66,20 @@ try:
     assert call("PUT", f"squadre/{s1['id']}", {"capo": "Luca"}, coc)[1]["membri"] == ["Luca", "Mario", "Anna"]  # capo sempre in squadra
     assert call("PUT", f"squadre/{s1['id']}", {"capo": "Mario"}, coc)[1]["membri"] == ["Luca", "Mario", "Anna"]  # niente doppioni
     assert call("PUT", f"squadre/{s2['id']}", {"postazione_id": "coc"}, coc)[1]["postazione_id"] == "coc"  # sede COC come postazione
+
+    # la squadra non si sposta da sola: chiede (con motivo), il COC conferma o rifiuta
+    mia_p = lambda: call("GET", "stato", tok=sq)[1]["squadre"][0]["postazione_id"]
+    assert call("PUT", "mia-squadra", {"postazione_id": p["id"]}, sq)[0] == 400  # manca il motivo
+    assert call("PUT", "mia-squadra", {"postazione_id": p["id"], "motivo": "zona allagata"}, sq)[0] == 200 and mia_p() is None
+    rp = next(r for r in call("GET", "stato", tok=coc)[1]["richieste"] if r["tipo"] == "postazione")
+    assert rp["testo"] == "zona allagata" and call("PUT", "mia-squadra", {"postazione_id": p["id"], "motivo": "x"}, sq)[0] == 400  # già in attesa
+    assert call("POST", "richieste", {"tipo": "postazione"}, sq)[0] == 400
+    assert call("PUT", f"richieste/{rp['id']}", {"esito": "confermata"}, sq)[0] == 403
+    assert call("PUT", f"richieste/{rp['id']}", {}, coc)[0] == 400
+    assert call("PUT", f"richieste/{rp['id']}", {"esito": "rifiutata"}, coc)[1]["esito"] == "rifiutata" and mia_p() is None
+    call("PUT", "mia-squadra", {"postazione_id": p["id"], "motivo": "riprovo"}, sq)
+    rp = [r for r in call("GET", "stato", tok=coc)[1]["richieste"] if r["tipo"] == "postazione"][-1]
+    assert call("PUT", f"richieste/{rp['id']}", {"esito": "confermata"}, coc)[1]["esito"] == "confermata" and mia_p() == p["id"]
 
     # diario, messaggi, richieste, posizione, presenze
     st = call("GET", "stato", tok=coc)[1]

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#8d021f">
 <!-- da cambiare a ogni pubblicazione: è il numero che fa comparire «Nuova versione» nelle pagine già aperte -->
-<meta name="versione" content="2026-12-15-2">
+<meta name="versione" content="2026-12-15-3">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>CastelSafe - Gestione emergenze</title>
@@ -1131,19 +1131,22 @@ function ultimiMessaggi() {
 const RICH = { rinforzi: ['Servono rinforzi', 'persona'], materiale: ['Serve materiale', 'attrezzi'], sanitario: ['Serve un sanitario', 'sanitario'],
   rientro: ['Rientriamo', 'casa'], altro: ['Altro messaggio', 'msg'] };
 
+// il cambio postazione non è un pulsante della squadra (nasce da «Cambia postazione»): ha solo l'etichetta
+const richLabel = (r) => r.tipo === 'postazione' ? 'Cambio postazione → ' + (base(r.dest)?.nome || 'nessuna') : RICH[r.tipo][0];
+
 function richiesteAperte() { // banner rosso in cima a ogni scheda del COC
   const ap = state.richieste.filter((r) => !r.gestita);
   return ap.map((r) => `<div class="card alert" role="alert"><div class="head"><span class="ico" style="--c:#dc2626">${ico('campana')}</span>
-    <div class="t"><b>${esc(squadra(r.sid)?.nome || r.squadra)}: ${RICH[r.tipo][0]}</b><small>${ora(r.t)} · ${fa(r.t)}</small></div></div>
+    <div class="t"><b>${esc(squadra(r.sid)?.nome || r.squadra)}: ${esc(richLabel(r))}</b><small>${ora(r.t)} · ${fa(r.t)}</small></div></div>
     ${r.testo ? `<p style="margin:8px 0 0">${esc(r.testo)}</p>` : ''}
-    <div class="acts">${btn.act('gestita', r.id, 'check', 'Presa in carico', '')}${squadra(r.sid) ? btn.tel(squadra(r.sid).telefono, 'Chiama capo', 'light') + btn.act('open-sq', r.sid, '', 'Scheda') : ''}</div></div>`).join('');
+    <div class="acts">${r.tipo === 'postazione' ? btn.act('esito-ok', r.id, 'check', 'Conferma', '') + btn.act('esito-no', r.id, '', 'Rifiuta', 'light') : btn.act('gestita', r.id, 'check', 'Presa in carico', '')}${squadra(r.sid) ? btn.tel(squadra(r.sid).telefono, 'Chiama capo', 'light') + btn.act('open-sq', r.sid, '', 'Scheda') : ''}</div></div>`).join('');
 }
 
 function richiesteSquadra() {
   const mie = state.richieste.slice(-5).reverse();
   return `<div class="card"><div class="richgrid">${Object.entries(RICH).map(([k, [l, i]]) => `<button type="button" data-act="rich" data-id="${k}">${ico(i)}${l}</button>`).join('')}</div>
-    ${mie.length ? `<div style="margin-top:10px">${mie.map((r) => `<div class="voce riga"><time>${ora(r.t)}</time><div style="flex:1">${RICH[r.tipo][0]}${r.testo ? ' — ' + esc(r.testo) : ''}</div>
-      ${r.gestita ? `<span class="stato-r ok">Presa in carico ${ora(r.gestita)}</span>` : '<span class="stato-r">In attesa</span>'}</div>`).join('')}</div>` : ''}</div>`;
+    ${mie.length ? `<div style="margin-top:10px">${mie.map((r) => `<div class="voce riga"><time>${ora(r.t)}</time><div style="flex:1">${esc(richLabel(r))}${r.testo ? ' — ' + esc(r.testo) : ''}</div>
+      ${r.gestita ? `<span class="stato-r ok">${r.esito === 'rifiutata' ? 'Rifiutata' : r.esito ? 'Confermata' : 'Presa in carico'} ${ora(r.gestita)}</span>` : '<span class="stato-r">In attesa</span>'}</div>`).join('')}</div>` : ''}</div>`;
 }
 
 // ---------- posizione GPS della squadra ----------
@@ -1289,7 +1292,7 @@ async function report() {
     <h2>Presenze e ore di servizio</h2>${tab_(['Persona', 'Squadra', 'Inizio', 'Fine', 'Durata'], pr.map((p) => [esc(p.nome), nomeSq(p.sid), hm(p.entrata),
       p.uscita ? hm(p.uscita) : '<i>in servizio</i>', durata((p.uscita || adesso()) - p.entrata)]))}
     <h2>Richieste delle squadre</h2>${tab_(['Ora', 'Squadra', 'Richiesta', 'Presa in carico'], state.richieste.map((r) => [hm(r.t), esc(r.squadra),
-      RICH[r.tipo][0] + (r.testo ? ': ' + esc(r.testo) : ''), r.gestita ? hm(r.gestita) : '<b>no</b>']))}
+      esc(richLabel(r)) + (r.testo ? ': ' + esc(r.testo) : ''), r.gestita ? (r.esito ? r.esito + ' ' : '') + hm(r.gestita) : '<b>no</b>']))}
     <h2>Messaggi del COC</h2>${tab_(['Ora', 'A', 'Messaggio', 'Letto'], state.messaggi.map((m) => [hm(m.t), m.a ? nomeSq(m.a) : 'Tutte',
       esc(m.testo), m.a ? (m.letti[m.a] ? hm(m.letti[m.a]) : 'no') : `<span class="h">da ${plur(Object.keys(m.letti).length, 'squadra', 'squadre')}</span>`]))}
     <h2>Diario degli eventi</h2>${righeDiario ? `<table><thead><tr><th>Ora</th><th>Chi</th><th>Evento</th></tr></thead>${righeDiario}</table>` : '<p class="muted">Nessun dato.</p>'}`);
@@ -1597,8 +1600,11 @@ $('wizard').addEventListener('click', async (e) => {
       const diff = sqDiff(state.squadre[0], wiz.d);
       if (!diff.length) return closeWizard();
       if (!confirm('Inviare queste informazioni al COC?\n\n' + diff.join('\n'))) return;
-      await api('PUT', 'mia-squadra', wiz.d);
-      closeWizard(); okMsg = 'Informazioni inviate al COC.'; await reload();
+      const cambia = (wiz.d.postazione_id || null) !== (state.squadre[0].postazione_id || null);
+      const motivo = cambia ? prompt('Motivo del cambio di postazione (il COC deve confermarlo):') : '';
+      if (cambia && !motivo) return;
+      await api('PUT', 'mia-squadra', { ...wiz.d, motivo });
+      closeWizard(); okMsg = cambia ? 'Informazioni inviate al COC. Il cambio di postazione attende la sua conferma.' : 'Informazioni inviate al COC.'; await reload();
     } catch (err) { $('wzErr').textContent = err.message; }
   }
 });
@@ -1671,7 +1677,13 @@ $('sheet').addEventListener('click', (e) => {
   const { field, sid } = sheet, s = squadra(sid);
   const prev = field === 'stato' ? (s.stato || 'disponibile') : (s.postazione_id || '');
   closeSheet();
-  if (b.dataset.v !== prev) quickSet(sid, field, b.dataset.v, prev); // un tocco = salvato; l'avviso permette di annullare
+  if (b.dataset.v === prev) return;
+  if (state.ruolo === 'squadra' && field === 'postazione_id') { // la squadra non si sposta da sola: chiede al COC, con il motivo
+    sheet = { dest: b.dataset.v };
+    return sheetForm('postaz', 'Chiedi di cambiare postazione', `Verso: ${esc(base(b.dataset.v)?.nome || 'nessuna postazione')}. Il COC conferma o rifiuta.`,
+      '<label>Motivo<textarea name="motivo" rows="3" required placeholder="es. strada chiusa, serve aiuto altrove…"></textarea></label>', 'Invia al COC');
+  }
+  quickSet(sid, field, b.dataset.v, prev); // un tocco = salvato; l'avviso permette di annullare
 });
 
 // ---------- azioni: un solo gestore per tutti i pulsanti ----------
@@ -1707,6 +1719,7 @@ document.addEventListener('click', async (e) => {
     else if (act === 'rich') { sheet = { rich: id }; sheetForm('rich', RICH[id][0], 'Arriva subito alla sala operativa, con un avviso sonoro.',
       `<label>Dettagli${id === 'altro' ? '' : ' (facoltativo)'}<textarea name="testo" rows="3" ${id === 'altro' ? 'required' : ''} placeholder="es. quante persone, che materiale…"></textarea></label>`, 'Invia al COC'); }
     else if (act === 'gestita') { await api('PUT', 'richieste/' + id, {}); await reload(); }
+    else if (act === 'esito-ok' || act === 'esito-no') { await api('PUT', 'richieste/' + id, { esito: act === 'esito-ok' ? 'confermata' : 'rifiutata' }); await reload(); }
     else if (act === 'pres') {
       const tutti = b.dataset.nome === '*', esce = b.dataset.az === 'esce';
       if (tutti && esce && !confirm('Chiudere il servizio per tutta la squadra?')) return;
@@ -1773,6 +1786,11 @@ document.addEventListener('submit', async (e) => {
       else await api('POST', 'richieste', { tipo: sheet.rich, testo: d.testo });
       closeSheet(); await reload();
       return toast(kind === 'msg' ? 'Messaggio inviato' : 'Richiesta inviata al COC');
+    }
+    if (kind === 'postaz') {
+      await api('PUT', 'mia-squadra', { postazione_id: sheet.dest || null, motivo: d.motivo });
+      closeSheet(); await reload();
+      return toast('Richiesta inviata al COC');
     }
     if (kind === 'field') {
       const { sid, edit: k } = sheet, prev = valore(sid, k), v = daTesto(k, d.v);

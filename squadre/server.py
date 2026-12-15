@@ -161,7 +161,7 @@ STATI_NOMI = {"disponibile": "Disponibile", "impegnata": "In intervento", "trasf
 CAMPI_NOMI = {"nome": "nome", "provenienza": "provenienza", "capo": "caposquadra", "telefono": "telefono",
               "membri": "persone", "mezzi": "mezzi", "attrezzi": "attrezzi"}
 RICHIESTE = {"rinforzi": "Servono rinforzi", "materiale": "Serve materiale", "sanitario": "Serve un sanitario",
-             "rientro": "Rientriamo", "altro": "Messaggio"}
+             "rientro": "Rientriamo", "altro": "Messaggio", "postazione": "Cambio postazione"}
 VISTO = {}  # id squadra -> ultimo contatto della sua app; solo in memoria, per non scrivere su disco ogni 5 s
 
 
@@ -417,7 +417,20 @@ class Handler(SimpleHTTPRequestHandler):
 
         # la squadra modifica solo se stessa
         if parts == ["mia-squadra"] and m == "PUT" and not coc:
-            aggiorna(db, mia, squadra_fields(self.body(), db, mia), chi)
+            b = self.body()
+            nuovi = squadra_fields(b, db, mia)
+            if nuovi["postazione_id"] != mia["postazione_id"]:  # la postazione la decide il COC: la squadra può solo chiederla
+                motivo = txt(b.get("motivo"), 300)
+                if not motivo:
+                    raise ValueError("scrivi il motivo del cambio di postazione")
+                if any(r["sid"] == mia["id"] and r["tipo"] == "postazione" and not r["gestita"] for r in db["richieste"]):
+                    raise ValueError("c'è già una richiesta di cambio postazione in attesa del COC")
+                r = {"id": uuid.uuid4().hex[:8], "t": now(), "sid": mia["id"], "squadra": mia["nome"], "tipo": "postazione",
+                     "testo": motivo, "dest": nuovi["postazione_id"], "gestita": None, "esito": None}
+                db["richieste"].append(r)
+                log(db, mia, f"Chiede di cambiare postazione: {nome_post(db, mia['postazione_id'])} → {nome_post(db, r['dest'])} — {motivo}", chi)
+                nuovi["postazione_id"] = mia["postazione_id"]
+            aggiorna(db, mia, nuovi, chi)
             return 200, mia, True
 
         if parts[:1] == ["messaggi"] and parts[2:] == ["letto"] and m == "POST" and not coc:
@@ -430,7 +443,7 @@ class Handler(SimpleHTTPRequestHandler):
 
         if parts == ["richieste"] and m == "POST" and not coc:
             b = self.body()
-            if b.get("tipo") not in RICHIESTE:
+            if b.get("tipo") not in RICHIESTE or b["tipo"] == "postazione":  # quest'ultima nasce solo da /mia-squadra
                 raise ValueError("tipo di richiesta non valido")
             r = {"id": uuid.uuid4().hex[:8], "t": now(), "sid": mia["id"], "squadra": mia["nome"], "tipo": b["tipo"],
                  "testo": txt(b.get("testo"), 300), "gestita": None}
@@ -494,10 +507,19 @@ class Handler(SimpleHTTPRequestHandler):
 
         if parts[:1] == ["richieste"] and len(parts) == 2 and m == "PUT":
             r = next(x for x in db["richieste"] if x["id"] == parts[1])
+            sq = next((x for x in db["squadre"] if x["id"] == r["sid"]), None)
             if not r["gestita"]:
+                if r["tipo"] == "postazione":
+                    esito = self.body().get("esito")
+                    if esito not in ("confermata", "rifiutata"):
+                        raise ValueError("conferma o rifiuta la richiesta")
+                    if esito == "confermata" and sq:
+                        aggiorna(db, sq, squadra_fields({"postazione_id": r["dest"]}, db, sq), chi)
+                    r["esito"] = esito
+                    log(db, sq, f"Cambio postazione {esito} dal COC: {nome_post(db, r['dest'])}", chi)
+                else:
+                    log(db, sq, f"Richiesta gestita dal COC: {RICHIESTE[r['tipo']]}", chi)
                 r["gestita"] = now()
-                log(db, next((x for x in db["squadre"] if x["id"] == r["sid"]), None),
-                    f"Richiesta gestita dal COC: {RICHIESTE[r['tipo']]}", chi)
             return 200, r, True
 
         if parts[:1] == ["postazioni"]:
