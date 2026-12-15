@@ -37,6 +37,8 @@ try:
     assert s1["membri"] == ["Mario", "Anna"] and len(s1["codice"]) == 6
     s2 = call("POST", "squadre", {"nome": "B"}, coc)[1]
     assert call("POST", "squadre", {"postazione_id": "nope"}, coc)[0] == 400
+    s3 = call("POST", "squadre", {"tipologia": "ANC", "provenienza": "Castelfranco", "codice_id": "12"}, coc)[1]
+    assert s3["nome"] == "ANC Castelfranco 12" and s3["codice_id"] == "12" and s3["tipologia"] == "ANC"  # il nome si compone da solo
     assert call("PUT", "squadre/nope", {}, coc)[0] == 400
 
     sq = call("POST", "login", {"codice": s1["codice"].lower()}, None)[1]["token"]

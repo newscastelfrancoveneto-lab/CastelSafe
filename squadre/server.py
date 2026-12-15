@@ -96,6 +96,8 @@ def load():
             sq.setdefault("aggiornata", None)
             sq.setdefault("gps", None)
             sq.setdefault("archiviata", None)
+            sq.setdefault("codice_id", "")
+            sq.setdefault("tipologia", "")
             if sq.get("capo") and sq["capo"] not in sq["membri"]:
                 sq["membri"].insert(0, sq["capo"])
         return db
@@ -158,7 +160,7 @@ def base_fields(b, old=None):
 STATI = ("disponibile", "impegnata", "trasferimento", "fuori")
 STATI_NOMI = {"disponibile": "Disponibile", "impegnata": "In intervento", "trasferimento": "In trasferimento",
               "fuori": "Fuori servizio"}
-CAMPI_NOMI = {"nome": "nome", "provenienza": "provenienza", "capo": "caposquadra", "telefono": "telefono",
+CAMPI_NOMI = {"nome": "nome", "codice_id": "codice identificativo", "tipologia": "tipologia", "provenienza": "provenienza", "capo": "caposquadra", "telefono": "telefono",
               "membri": "persone", "mezzi": "mezzi", "attrezzi": "attrezzi"}
 RICHIESTE = {"rinforzi": "Servono rinforzi", "materiale": "Serve materiale", "sanitario": "Serve un sanitario",
              "rientro": "Rientriamo", "altro": "Messaggio", "postazione": "Cambio postazione"}
@@ -238,13 +240,16 @@ def squadra_fields(body, db, old=None):
     if pid and pid != "coc" and not any(p["id"] == pid for p in db["postazioni"]):  # "coc" = sede COC
         raise ValueError("postazione inesistente")
     capo = txt(body.get("capo"), 80)
+    codice_id, tipologia, provenienza = txt(body.get("codice_id"), 40), txt(body.get("tipologia"), 60), txt(body.get("provenienza"), 80)
     membri = clean_list(body.get("membri"))
     if capo and capo not in membri:  # il caposquadra fa sempre parte della squadra
         membri.insert(0, capo)
     return {
-        "nome": txt(body.get("nome"), 80),
+        "nome": txt(body.get("nome"), 80) or " ".join(x for x in (tipologia, provenienza, codice_id) if x),
+        "codice_id": codice_id,
+        "tipologia": tipologia,
         "stato": stato,
-        "provenienza": txt(body.get("provenienza"), 80),
+        "provenienza": provenienza,
         "capo": capo,
         "telefono": txt(body.get("telefono"), 30),
         "postazione_id": pid,

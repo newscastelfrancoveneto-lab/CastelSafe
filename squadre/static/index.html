@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#8d021f">
 <!-- da cambiare a ogni pubblicazione: è il numero che fa comparire «Nuova versione» nelle pagine già aperte -->
-<meta name="versione" content="2026-12-15-3">
+<meta name="versione" content="2026-12-15-4">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>CastelSafe - Gestione emergenze</title>
@@ -978,7 +978,7 @@ const CAMPI = {
   coc: { sede_nome: 'Nome della sede', sede_indirizzo: 'Indirizzo della sede', capo_nome: 'Nome del responsabile', capo_ruolo: 'Ruolo del responsabile',
     capo_telefono: 'Telefono del responsabile', capo_email: 'Email del responsabile', gestore: 'Referente sala operativa',
     telefono: 'Telefono sala operativa', radio: 'Radio / canale', note: 'Note per le squadre', contatti: 'Numeri utili' },
-  sq: { nome: 'Nome squadra', provenienza: 'Provenienza / ente', capo: 'Caposquadra', telefono: 'Telefono del caposquadra',
+  sq: { nome: 'Nome squadra', codice_id: 'Codice identificativo', tipologia: 'Tipologia associazione', provenienza: 'Provenienza (comune)', capo: 'Caposquadra', telefono: 'Telefono del caposquadra',
     posizione: 'Posizione attuale della squadra', membri: 'Persone', mezzi: 'Mezzi', attrezzi: 'Attrezzi' },
 };
 const LISTE = ['membri', 'mezzi', 'attrezzi'];
@@ -1027,7 +1027,7 @@ function sheetForm(kind, title, sub, inner, ok) {
 }
 
 // elenco leggibile delle differenze, per la conferma prima di salvare
-const CAMPI_SQ = { stato: 'Stato', postazione_id: 'Postazione', posizione: 'Posizione attuale', nome: 'Nome', provenienza: 'Provenienza', capo: 'Caposquadra',
+const CAMPI_SQ = { stato: 'Stato', postazione_id: 'Postazione', posizione: 'Posizione attuale', nome: 'Nome', codice_id: 'Codice identificativo', tipologia: 'Tipologia', provenienza: 'Comune', capo: 'Caposquadra',
   telefono: 'Telefono', membri: 'Persone', mezzi: 'Mezzi', attrezzi: 'Attrezzi' };
 function sqDiff(old, d) {
   const norm = (v) => Array.isArray(v) ? v.join('\n') : String(v ?? '');
@@ -1339,7 +1339,9 @@ function squadraCard(s) {
     `;
   const body = `<dl>${riga(id, 'nome', 'Nome', esc(s.nome))}<dt>Postazione</dt><dd>${dove}</dd>
       ${coc ? riga(id, 'posizione', 'Adesso', s.posizione ? `<b>${esc(s.posizione)}</b>` : vuoto) : ''}
-      ${riga(id, 'provenienza', 'Provenienza', esc(s.provenienza) || vuoto)}
+      ${riga(id, 'codice_id', 'Codice', esc(s.codice_id) || vuoto)}
+      ${riga(id, 'tipologia', 'Tipologia', esc(s.tipologia) || vuoto)}
+      ${riga(id, 'provenienza', 'Comune', esc(s.provenienza) || vuoto)}
       ${riga(id, 'capo', 'Capo', esc(s.capo) || vuoto)}
       ${riga(id, 'telefono', 'Telefono', esc(s.telefono) || vuoto)}
       ${riga(id, 'membri', 'Persone', s.membri.length ? `<b>${s.membri.length}</b> · ${elenco(s.membri)}` : vuoto)}
@@ -1390,7 +1392,7 @@ function viewCoc() {
 // ---------- procedura guidata: la squadra aggiorna i suoi dati, il COC crea una squadra ----------
 // t = testo per la squadra, tc = testo per il COC (se diverso)
 const WZ = [
-  { k: 'nome', solo: 'nuova', t: 'Come si chiama la squadra?', h: 'Il nome e da dove arriva: ad esempio «Squadra Alfa» da «PC Treviso».' },
+  { k: 'nome', solo: 'nuova', t: 'Che squadra è?', h: 'Codice identificativo, tipologia di associazione (si può lasciare vuota) e comune di provenienza.' },
   { k: 'stato', t: 'Come è la squadra adesso?', h: 'Tocca la risposta giusta.' },
   { k: 'capo', t: 'Chi è il caposquadra?', h: 'Il COC userà questo numero per chiamarvi.', hc: 'Il numero servirà per chiamare la squadra.' },
   { k: 'membri', t: "Chi c'è in squadra?", h: 'Scrivi nome e cognome e tocca «Aggiungi». Ripeti per ogni persona.' },
@@ -1405,7 +1407,11 @@ const SUGG = {
   mezzi: ['Pickup 4x4', 'Furgone', 'Autovettura', 'Camion', 'Carrello', 'Modulo antincendio'],
   attrezzi: ['Motopompa', 'Generatore', 'Torre faro', 'Motosega', 'Sacchi di sabbia', 'Pale e badili', 'Radio portatile'],
 };
-const VUOTA = { nome: '', provenienza: '', posizione: '', stato: 'disponibile', capo: '', telefono: '', membri: [], mezzi: [], attrezzi: [], postazione_id: '' };
+// dall'elenco delle organizzazioni di volontariato di PC (wiki OpenStreetMap IT:Protezione_Civile); vuoto = non indicata
+const TIPOLOGIE = ['ANC', 'ANA', 'Comunale', 'Associazione Nazionale Bersaglieri', 'ANPS', 'Altra associazione d\'arma', 'Croce Rossa Italiana', 'Pubblica assistenza (ANPAS, Misericordie)',
+  'Soccorso alpino (CNSAS)', 'Radioamatori', 'Cinofili', 'Scout', 'Altra organizzazione di volontariato'];
+const nomeComposto = (d) => d.nome || [d.tipologia, d.provenienza, d.codice_id].filter(Boolean).join(' ');
+const VUOTA = { nome: '', codice_id: '', tipologia: '', provenienza: '', posizione: '', stato: 'disponibile', capo: '', telefono: '', membri: [], mezzi: [], attrezzi: [], postazione_id: '' };
 
 // Scheda «Modulo accreditamento squadra» della Regione: dalle righe di testo del PDF ricava i dati della squadra.
 // Le righe arrivano con « | » tra una colonna e l'altra (vedi righePdf). Codici fiscali e telefoni dei singoli
@@ -1486,7 +1492,7 @@ function openWizard(mode) {
   wiz = { mode, step: 0, ret: false, steps: WZ.filter((x) => !x.solo || x.solo === mode), done: null,
     d: { stato: s.stato || 'disponibile', capo: s.capo, telefono: s.telefono, membri: [...s.membri],
       mezzi: [...s.mezzi], attrezzi: [...s.attrezzi], postazione_id: s.postazione_id || '' } };
-  if (mode === 'nuova') Object.assign(wiz.d, { nome: '', provenienza: '' });
+  if (mode === 'nuova') Object.assign(wiz.d, { nome: '', codice_id: '', tipologia: '', provenienza: '' });
   $('wizard').classList.add('on');
   renderWizard();
 }
@@ -1506,8 +1512,9 @@ function wzList(k) {
 function wzBody(k) {
   const d = wiz.d;
   if (k === 'nome') return `${wiz.mode === 'nuova' ? `<label class="btn light" style="display:block;text-align:center;cursor:pointer">Compila da scheda PDF della Regione<input id="wzPdf" type="file" accept="application/pdf" hidden></label>
-    <p class="muted" id="wzPdfMsg" style="margin:0 0 10px">Carica il «Modulo accreditamento squadra»: nome, persone e mezzi si compilano da soli e li controlli prima di creare.</p>` : ''}<label>Nome della squadra<input data-f="nome" value="${esc(d.nome)}" placeholder="es. Squadra Alfa"></label>
-    <label>Da dove arriva (ente o gruppo)<input data-f="provenienza" value="${esc(d.provenienza)}" placeholder="es. PC Treviso"></label>`;
+    <p class="muted" id="wzPdfMsg" style="margin:0 0 10px">Carica il «Modulo accreditamento squadra»: nome, persone e mezzi si compilano da soli e li controlli prima di creare.</p>` : ''}<label>Codice identificativo<input data-f="codice_id" value="${esc(d.codice_id)}" placeholder="es. 123" autocomplete="off"></label>
+    <label>Tipologia associazione<select data-f="tipologia"><option value="">— non indicata —</option>${TIPOLOGIE.map((t) => `<option${d.tipologia === t ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
+    <label>Provenienza (comune)<input data-f="provenienza" value="${esc(d.provenienza)}" placeholder="es. Castelfranco Veneto" autocomplete="off"></label>`;
   if (k === 'stato') return Object.entries(STATI).map(([v, [l, c]]) => `<button type="button" class="opt-big" data-w="pick" data-f="stato" data-v="${v}" aria-pressed="${d.stato === v}">
     <span class="dot" style="background:${c}"></span><span>${l}<small>${STATI_AIUTO[v]}</small></span></button>`).join('');
   if (k === 'capo') return `<label>Nome e cognome<input data-f="capo" value="${esc(d.capo)}" autocomplete="${wiz.mode === 'mia' ? 'name' : 'off'}"></label>
@@ -1520,7 +1527,7 @@ function wzBody(k) {
     const row = (key, label, val) => `<li><span style="flex:1"><small class="muted">${label}</small><br>${val}</span>
       <button type="button" class="light small" data-w="go" data-i="${idx(key)}">Cambia</button></li>`;
     const diff = sqDiff(wzOrig(), d);
-    return `<ul class="wz-list">${wiz.mode === 'nuova' ? row('nome', 'Squadra', `<b>${esc(d.nome)}</b>${d.provenienza ? ' · ' + esc(d.provenienza) : ''}`) : ''}
+    return `<ul class="wz-list">${wiz.mode === 'nuova' ? row('nome', 'Squadra', `<b>${esc(nomeComposto(d))}</b>`) : ''}
       ${row('stato', 'Stato', `${dot(d)} ${stato(d)[0]}`)}
       ${row('capo', 'Caposquadra', esc([d.capo, d.telefono].filter(Boolean).join(' · ')) || vuoto)}
       ${row('membri', 'Persone', d.membri.length ? `<b>${d.membri.length}</b> · ${elenco(d.membri)}` : vuoto)}
@@ -1561,9 +1568,9 @@ function renderWizard(focus) {
 function wzGo(step) {
   const c = String(wiz.d.capo || '').trim(); // il caposquadra entra subito tra le persone
   if (wiz.steps[wiz.step].k === 'capo' && c && !wiz.d.membri.includes(c)) wiz.d.membri.unshift(c);
-  if (wiz.steps[wiz.step].k === 'nome' && !String(wiz.d.nome || '').trim()) {
-    $('wzErr').textContent = 'Scrivi il nome della squadra per continuare.';
-    return $('wizard').querySelector('[data-f=nome]').focus();
+  if (wiz.steps[wiz.step].k === 'nome' && !nomeComposto(wiz.d).trim()) {
+    $('wzErr').textContent = 'Scrivi almeno il codice o il comune per continuare.';
+    return $('wizard').querySelector('[data-f=codice_id]').focus();
   }
   wiz.step = wiz.ret ? wiz.steps.length - 1 : step; wiz.ret = false; renderWizard();
 }
@@ -1614,14 +1621,14 @@ $('wizard').addEventListener('change', async (e) => {
   try {
     const sc = leggiScheda(await righePdf(e.target.files[0]));
     if (!sc) { msg.textContent = 'Il file non sembra un modulo di accreditamento squadra.'; return; }
-    Object.assign(wiz.d, { nome: sc.provenienza.split(' - ')[0] || 'Squadra ' + sc.id, provenienza: sc.provenienza, capo: sc.capo, telefono: sc.telefono,
+    Object.assign(wiz.d, { nome: sc.provenienza.split(' - ')[0] || 'Squadra ' + sc.id, codice_id: sc.id, capo: sc.capo, telefono: sc.telefono,
       membri: sc.membri, mezzi: sc.mezzi, attrezzi: sc.attrezzi });
     wiz.step = wiz.steps.length - 1; wiz.ret = false; renderWizard(); // diretti al riepilogo: ogni voce ha «Cambia»
   } catch (err) { msg.textContent = err.message || 'Impossibile leggere il PDF.'; }
 });
 $('wizard').addEventListener('input', (e) => {
   const f = e.target.dataset.f;
-  if (f && wiz) { wiz.d[f] = e.target.value; if (f === 'nome') $('wzErr').textContent = ''; }
+  if (f && wiz) { wiz.d[f] = e.target.value; $('wzErr').textContent = ''; }
 });
 $('wizard').addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && e.target.id === 'wzIn') { e.preventDefault(); $('wizard').querySelector('[data-w=add]').click(); }
