@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#8d021f">
+<!-- da cambiare a ogni pubblicazione: è il numero che fa comparire «Nuova versione» nelle pagine già aperte -->
+<meta name="versione" content="2026-12-15-1">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>CastelSafe - Gestione emergenze</title>
@@ -1783,6 +1785,33 @@ const refresh = () => {
   if (gpsWatch !== null && gpsPos && (dal > GPS_FERMI || (gpsPos !== gpsInviata && dal > GPS_MOVIMENTO))) gpsSend(gpsPos);
 };
 setInterval(refresh, 5000);
+// Nuova versione: la pagina si riscarica ogni 2 minuti e, se il numero «versione» è cambiato, mostra un flottante.
+// Non si ricarica da sola: potrebbe esserci un modulo a metà.
+(() => {
+  const mia = document.querySelector('meta[name=versione]')?.content;
+  const controlla = async () => {
+    if (!mia || document.getElementById('aggiornamento')) return;
+    try {
+      const r = await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' });
+      const nuova = (await r.text()).match(/<meta name="versione" content="([^"]+)"/)?.[1];
+      if (nuova && nuova !== mia) mostra();
+    } catch { /* senza rete si riprova al prossimo giro */ }
+  };
+  const mostra = () => {
+    const b = document.createElement('div');
+    b.id = 'aggiornamento'; b.setAttribute('role', 'status');
+    b.style.cssText = 'position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:#0f172a;color:#fff;padding:12px 18px;border-radius:999px;display:flex;align-items:center;gap:10px;z-index:99999;box-shadow:0 8px 24px rgba(0,0,0,.25);font-size:.85rem;font-weight:600;max-width:calc(100vw - 24px)';
+    b.innerHTML = '<span>Nuova versione disponibile</span><button type="button" id="aggiorna" style="background:#8d021f;color:#fff;border:none;border-radius:999px;padding:6px 14px;font-weight:700;cursor:pointer">Aggiorna</button>'
+      + '<button type="button" aria-label="Chiudi" style="background:rgba(255,255,255,.14);color:#fff;border:none;border-radius:999px;padding:6px 10px;cursor:pointer">✕</button>';
+    b.lastChild.onclick = () => b.remove();
+    b.querySelector('#aggiorna').onclick = async () => { await fetch(location.pathname, { cache: 'reload' }).catch(() => {}); location.reload(); };
+    document.body.append(b);
+  };
+  setInterval(controlla, 120000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) controlla(); });
+  controlla();
+})();
+
 document.addEventListener('visibilitychange', refresh); // tornando sulla scheda i dati sono subito aggiornati
 </script>
 </body>
