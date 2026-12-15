@@ -1,0 +1,1705 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#8d021f">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>CastelSafe - Gestione emergenze</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<style>
+  /* palette e forme di CastelSafe (index.html della web app) */
+  :root {
+    --primary: #8d021f; --primary-dark: #6b0117; --primary-light: #fce8ec;
+    --text-main: #1e293b; --text-muted: #64748b; --border: #cbd5e1;
+    --bg-body: #f1f5f9; --bg-panel: #ffffff;
+    --radius-lg: 16px; --radius-md: 12px;
+    --shadow-soft: 0 4px 20px rgba(0, 0, 0, 0.08); --shadow-float: 0 8px 32px rgba(0, 0, 0, 0.12);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  [hidden] { display: none !important; } /* i pulsanti (display:flex) altrimenti ignorano hidden */
+  body { margin: 0; font: .9375rem 'Inter', 'Segoe UI', system-ui, Arial, sans-serif; color: var(--text-main); background: var(--bg-body); }
+  :focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+  .skip { position: absolute; left: 8px; top: -60px; z-index: 3000; background: #fff; color: var(--primary); padding: 10px 14px; border-radius: 10px; font-weight: 700; }
+  .skip:focus { top: 8px; }
+  /* accessibilità: alto contrasto (scelto col pulsante Aa o dal sistema) */
+  html.contrasto { --text-muted: #334155; --border: #475569; --bg-body: #e2e8f0; }
+  html.contrasto .card { border-top-color: #64748b; border-right-color: #64748b; border-bottom-color: #64748b; } html.contrasto .card:not(.base) { border-left-color: #64748b; } html.contrasto .light { border-color: #1e293b; } html.contrasto .chip { outline: 1px solid #64748b; }
+  @media (prefers-contrast: more) { :root { --text-muted: #334155; --border: #475569; } .card:not(.base) { border-color: #64748b; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
+  .a11y-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 6px 0 14px; } .a11y-row.tre { grid-template-columns: repeat(3, 1fr); }
+  .a11y-row button { flex-direction: column; justify-content: center; gap: 2px; min-height: 52px; padding: 8px 4px; line-height: 1.15; text-align: center; border-radius: 14px; white-space: normal; }
+  .a11y-row .aa { font-weight: 800; line-height: 1; } .a11y-row small { font-size: .78rem; font-weight: 600; }
+  svg.i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+
+  header { display: flex; align-items: center; gap: 10px; padding: 0 14px; min-height: 56px; background: var(--primary); color: #fff; flex-wrap: wrap; }
+  header h1 { font-size: 1.05rem; font-weight: 700; letter-spacing: -0.02em; margin: 0; flex: 1; display: flex; align-items: center; gap: 9px; }
+  header h1 small { font-weight: 400; opacity: .85; font-size: .8rem; }
+
+  button, .btn { font: inherit; font-size: .84rem; font-weight: 600; min-height: 36px; padding: 7px 13px; border-radius: 999px; cursor: pointer;
+    text-decoration: none; display: inline-flex; align-items: center; gap: 6px; line-height: 1.1;
+    border: 1px solid var(--primary); background: var(--primary); color: #fff; }
+  button:hover, .btn:hover { background: var(--primary-dark); }
+  .light { background: #fff; color: var(--text-main); border-color: var(--border); }
+  .light:hover { background: var(--bg-body); }
+  .on-dark { background: rgba(255,255,255,.16); border-color: rgba(255,255,255,.35); color: #fff; }
+  .on-dark:hover { background: rgba(255,255,255,.26); }
+  .danger { background: none; border-color: transparent; color: #b91c1c; padding: 7px 8px; }
+  .danger:hover { background: #fef2f2; }
+
+  input, textarea, select { font: inherit; width: 100%; padding: 9px 11px; border: 1px solid var(--border); border-radius: 10px; margin: 4px 0 12px; background: #fff; color: var(--text-main); }
+  textarea { min-height: 66px; resize: vertical; }
+  label, .lbl { font-size: .78rem; font-weight: 600; color: var(--text-muted); }
+
+  #login { max-width: 380px; width: calc(100% - 24px); margin: 5vh auto 24px; background: var(--bg-panel); padding: 26px; border-radius: var(--radius-lg); box-shadow: var(--shadow-float); }
+  #login h2 { margin: 0 0 12px; letter-spacing: -0.02em; }
+  .disclaimer { background: var(--primary-light); color: var(--primary-dark); border-radius: var(--radius-md); padding: 10px 12px; font-size: .86rem; line-height: 1.45; margin: 0 0 16px; }
+  .disclaimer b { display: block; margin-bottom: 2px; } .disclaimer a { color: inherit; font-weight: 700; }
+  #scanner { position: fixed; inset: 0; z-index: 3000; background: #000; display: flex; flex-direction: column; align-items: center; justify-content: space-between; color: #fff;
+    padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom)); overflow: hidden; }
+  #scanner[hidden] { display: none; }
+  #scanner video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  #scanner .mirino { position: relative; width: min(72vw, 300px, 46vh); aspect-ratio: 1; border: 4px solid #fff; border-radius: 20px; box-shadow: 0 0 0 100vmax rgba(0,0,0,.55); transition: border-color .15s; }
+  #scanner .mirino.ok { border-color: #22c55e; }
+  #scanner .mirino::after { content: ''; position: absolute; left: 8%; right: 8%; top: 10%; height: 3px; border-radius: 2px; background: rgba(255,255,255,.85); box-shadow: 0 0 10px #fff; animation: scan-riga 2.2s ease-in-out infinite alternate; }
+  @keyframes scan-riga { to { top: 88%; } }
+  @media (prefers-reduced-motion: reduce) { #scanner .mirino::after { display: none; } }
+  .scan-top, .scan-acts { position: relative; z-index: 1; width: 100%; max-width: 420px; text-align: center; }
+  .scan-top h2 { margin: 6px 0 4px; font-size: 1.2rem; color: #fff; }
+  #scanMsg { margin: 0; font-weight: 600; font-size: .95rem; background: rgba(0,0,0,.6); border-radius: 12px; padding: 8px 12px; display: inline-block; }
+  #scanMsg.err { background: #b91c1c; }
+  .scan-acts { display: flex; flex-direction: column; gap: 10px; }
+  .scan-acts .riga { display: flex; gap: 10px; } .scan-acts button { flex: 1; justify-content: center; min-height: 48px; }
+  #scanner button.light { background: rgba(255,255,255,.92); }
+  #scanner video.specchio { transform: scaleX(-1); }
+  #scanImg { display: none; }
+  @media (min-width: 761px) and (pointer: fine) { #scanImg { display: flex; } .scan-acts { flex-direction: row; max-width: 600px; } .scan-acts .riga { flex: 2; } }
+  #loginBack { text-align: center; margin: 0 0 24px; } #loginBack[hidden] { display: none; }
+  @media (max-width: 760px) { #login { margin: 16px auto; padding: 22px 18px; } #loginBack { margin-top: 0; } }
+  #login button { width: 100%; justify-content: center; min-height: 44px; font-size: .92rem; }
+  #login .sep { display: flex; align-items: center; gap: 10px; color: var(--text-muted); font-size: .78rem; margin: 20px 0 14px; }
+  #login .sep::before, #login .sep::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+  #app { display: none; height: calc(100vh - 56px); height: calc(100dvh - 56px); }
+  #app.on { display: flex; }
+  #map { flex: 1; }
+  #side { width: 420px; display: flex; flex-direction: column; background: var(--bg-body); box-shadow: -4px 0 24px rgba(0,0,0,.08); z-index: 1; }
+  #content { flex: 1; overflow: auto; padding: 14px; }
+  .tabs { display: flex; background: var(--bg-panel); border-bottom: 1px solid #e2e8f0; }
+  .tabs button { flex: 1; justify-content: center; background: none; border: 0; border-bottom: 3px solid transparent; border-radius: 0; color: var(--text-muted); min-height: 50px; }
+  .tabs button:hover { background: var(--bg-body); }
+  .tabs button[aria-selected=true] { color: var(--primary); border-bottom-color: var(--primary); }
+  .tabs .solo-mobile, .tabs.solo-mobile { display: none; }
+
+  details.sq > summary { list-style: none; cursor: pointer; }
+  details.sq > summary::-webkit-details-marker { display: none; }
+  details.sq > summary { align-items: flex-start; gap: 8px; }
+  details.sq > summary > .dot { margin-top: 6px; }
+  details.sq > summary .chev, details.sq > summary > [data-act="tel"] { align-self: center; }
+  .code-m { display: inline-block; font-size: .72rem; padding: 1px 6px; letter-spacing: 1.5px; }
+  .map-ctrl { display: flex; flex-direction: column; gap: 10px; }
+  .leaflet-container .map-btn { width: 44px; height: 44px; min-height: 0; padding: 0; border-radius: 50%; background: #fff; border: none; box-shadow: 0 4px 14px rgba(0,0,0,.14);
+    color: var(--text-main); display: flex; align-items: center; justify-content: center; cursor: pointer; transition: background .2s, color .2s; }
+  .leaflet-container .map-btn:hover { background: #f8fafc; color: var(--primary); }
+  .leaflet-container .map-btn:disabled { opacity: .5; }
+  .user-location-icon { position: relative; pointer-events: none; }
+  .user-location-dot { position: absolute; top: 50%; left: 50%; width: 14px; height: 14px; border-radius: 50%; background: #2563eb; border: 2.5px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.35); transform: translate(-50%, -50%); }
+  .user-location-pulse { position: absolute; top: 50%; left: 50%; width: 14px; height: 14px; border-radius: 50%; background: #3b82f6; transform: translate(-50%, -50%); animation: io-pulse 2.2s ease-out infinite; }
+  @keyframes io-pulse { from { transform: translate(-50%, -50%) scale(1); opacity: .55; } to { transform: translate(-50%, -50%) scale(2.8); opacity: 0; } }
+  details.sq > summary .chev { color: var(--text-muted); transition: transform .15s; }
+  details.sq[open] > summary .chev { transform: rotate(180deg); }
+  details.sq[open] > summary { padding-bottom: 6px; border-bottom: 1px solid #eef2f6; }
+  .card { background: var(--bg-panel); border-radius: var(--radius-md); box-shadow: var(--shadow-soft); padding: 13px 14px; margin-bottom: 12px; border: 2px solid transparent; }
+  .card.base { border-left: 6px solid var(--c); }
+  .card.editing { border-color: #f59e0b; box-shadow: 0 0 0 4px #fef3c7, var(--shadow-soft); }
+  .card.flash { animation: flash 1.4s; }
+  @keyframes flash { from { box-shadow: 0 0 0 5px var(--primary-light), 0 0 0 7px var(--primary); } }
+  .head { display: flex; align-items: center; gap: 10px; }
+  .head .t { flex: 1; min-width: 0; }
+  .head .t b { display: block; font-size: .98rem; letter-spacing: -0.01em; }
+  .head .t small { color: var(--text-muted); font-size: .8rem; }
+  .ico { width: 40px; height: 40px; border-radius: 50%; background: var(--c); color: #fff; display: flex; align-items: center; justify-content: center; flex: none; }
+  .ico svg.i { width: 21px; height: 21px; }
+  .acts { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
+  .right { margin-left: auto; display: inline-flex; gap: 4px; }
+  .hero { box-shadow: 0 0 0 3px var(--c), var(--shadow-float); }
+  .tag { font-size: .7rem; font-weight: 700; letter-spacing: .04em; color: #92400e; background: #fef3c7; padding: 3px 8px; border-radius: 999px; }
+  .code { font: 600 .82rem ui-monospace, Consolas, monospace; letter-spacing: 2px; background: var(--bg-body); padding: 3px 7px; border-radius: 6px; }
+  .muted { color: var(--text-muted); font-size: .84rem; }
+  .err { color: #b91c1c; font-size: .84rem; margin: 8px 0 0; }
+  .err:empty { display: none; }
+  dl { display: grid; grid-template-columns: minmax(76px, auto) 1fr; gap: 4px 12px; margin: 10px 0 0; font-size: .88rem; }
+  dt { color: var(--text-muted); } dd { margin: 0; }
+  dl:has(dd.f) { align-items: center; }
+  dd.f { display: flex; align-items: center; gap: 6px; } dd.f > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  button.pen { background: transparent; color: var(--text-muted); border: 0; box-shadow: none; min-height: 30px; width: 30px; padding: 0; justify-content: center; flex: none; border-radius: 999px; }
+  button.pen:hover, button.pen:focus-visible { background: var(--primary-light); color: var(--primary); }
+  button.pen svg.i { width: 15px; height: 15px; margin: 0; }
+  .dot { width: 11px; height: 11px; border-radius: 50%; display: inline-block; flex: none; box-shadow: 0 0 0 2px #fff, 0 0 0 3px rgba(0,0,0,.12); }
+  .top-acts { display: flex; gap: 8px; margin-bottom: 12px; }
+
+  .zone { min-height: 42px; border: 2px dashed transparent; border-radius: 10px; padding: 2px; margin-top: 10px; }
+  .zone.over { border-color: var(--primary); background: var(--primary-light); }
+  .zone:empty::before { content: 'Rilascia qui la squadra'; color: #94a3b8; font-size: .82rem; display: block; padding: 10px 6px; }
+  /* zone vuote e "Senza postazione" vuota: visibili solo mentre si trascina una squadra */
+  .zone:empty, .vuota-m { display: none; }
+  body.trascina .zone:empty { display: block; border-color: #cbd5e1; } body.trascina .vuota-m { display: block; }
+  .chip { display: flex; gap: 9px; align-items: center; background: var(--bg-body); border-radius: 10px; padding: 8px 10px; margin: 5px 0; cursor: grab; font-weight: 600; font-size: .9rem; }
+  .chip:hover { background: var(--primary-light); }
+  .chip .n { flex: 1; }
+  .chip small { color: var(--text-muted); font-weight: 500; display: inline-flex; gap: 3px; align-items: center; }
+  .chip small svg.i { width: 14px; height: 14px; }
+
+  .choice { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 12px; }
+  .choice label { position: relative; cursor: pointer; }
+  .choice input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+  .choice .opt { display: inline-flex; align-items: center; gap: 6px; padding: 7px 11px; border: 1px solid var(--border); border-radius: 999px; background: #fff; font-size: .84rem; font-weight: 600; color: var(--text-main); }
+  .choice input:checked + .opt { border-color: var(--primary); background: var(--primary-light); color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
+  .choice input:focus-visible + .opt { outline: 3px solid var(--primary); outline-offset: 2px; }
+  .choice.sw .opt { width: 32px; height: 32px; padding: 0; border: 3px solid #fff; box-shadow: 0 0 0 1px var(--border); }
+  .choice.sw input:checked + .opt { box-shadow: 0 0 0 3px var(--text-main); }
+  .choice.sw input[type=color] { position: static; opacity: 1; width: 40px; height: 34px; padding: 0; border: 0; margin: 0; background: none; }
+  .choice.ic .opt { width: 42px; height: 42px; padding: 0; justify-content: center; border-radius: 12px; }
+  .choice.ic .opt svg.i { width: 21px; height: 21px; }
+  .formacts { display: flex; gap: 6px; align-items: center; border-top: 1px solid #e2e8f0; padding-top: 12px; margin-top: 2px; flex-wrap: wrap; }
+
+  .adding #map { cursor: crosshair; }
+  .hint { display: flex; gap: 8px; align-items: center; background: #fef3c7; color: #92400e; font-weight: 600; font-size: .86rem; padding: 10px 12px; border-radius: var(--radius-md); margin-bottom: 12px; }
+  .hint button { margin-left: auto; }
+
+  #modal { position: fixed; inset: 0; background: rgba(15,23,42,.55); display: none; align-items: center; justify-content: center; z-index: 2000; }
+  #modal.on { display: flex; }
+  #modal > div { background: #fff; padding: 22px; border-radius: var(--radius-lg); box-shadow: var(--shadow-float); text-align: center; max-width: 92vw; }
+  #modal > div { width: 340px; }
+  #modal .etich { font-size: .75rem; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; color: var(--primary); }
+  #modal h3 { margin: 2px 0 8px; font-size: 1.2rem; overflow-wrap: anywhere; }
+  #modal svg { width: min(260px, 66vw); height: auto; display: block; margin: 0 auto; }
+  #qrText { margin: 8px 0 14px; font-size: .9rem; }
+  #qrText b { color: var(--text-main); font-family: monospace; font-size: 1.15rem; letter-spacing: 2px; }
+  .qr-acts { display: flex; gap: 8px; } .qr-acts button { flex: 1; justify-content: center; padding-left: 6px; padding-right: 6px; }
+  @media (max-width: 760px) { #modal > div { padding: 18px 14px; } }
+  @media (min-width: 761px) { #modal > div { width: 400px; padding: 24px 28px; } #modal svg { width: min(320px, 46vh); } }
+
+  .pin { width: 38px; height: 38px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,.35); display: flex; align-items: center; justify-content: center; color: #fff; position: relative; }
+  .pin svg.i { width: 19px; height: 19px; }
+  .pin b { position: absolute; top: -8px; right: -11px; background: var(--text-main); color: #fff; font: 700 11px 'Inter', system-ui; border-radius: 9px; padding: 2px 6px; border: 2px solid #fff; }
+  .pc { border-radius: 50%; background: #ff6600; display: flex; align-items: center; justify-content: center; flex: none; }
+  .pin.pc { width: 34px; height: 34px; border-width: 2px; box-shadow: 0 2px 8px rgba(0,0,0,.4); }
+  .pin.pc svg { width: 18px; height: 18px; }
+  .contact { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid #eef2f6; }
+  .contact:first-of-type { border-top: 0; }
+  .contact .t { flex: 1; } .contact .t b { display: block; font-size: .9rem; } .contact .t small { color: var(--text-muted); }
+  #telmenu { position: fixed; z-index: 2100; background: #fff; border-radius: var(--radius-lg); box-shadow: var(--shadow-float); padding: 6px; min-width: 220px; max-width: 92vw; max-height: 70vh; overflow: auto; }
+  #telmenu .tm { padding: 6px 8px; border-top: 1px solid #eef2f6; } #telmenu .tm:first-child { border-top: 0; }
+  #telmenu .tm b { display: block; font-size: .88rem; } #telmenu .tm small { color: var(--text-muted); }
+  #telmenu .acts { margin-top: 6px; }
+  .btn.round { width: 40px; height: 40px; padding: 0; justify-content: center; }
+  .btn.big { width: 100%; justify-content: center; min-height: 48px; font-size: .95rem; }
+  .btn.small, button.small { min-height: 30px; padding: 5px 11px; font-size: .78rem; }
+  .hero .ico { width: 52px; height: 52px; } .hero .ico svg.i { width: 27px; height: 27px; }
+  .ico > svg:not(.i), .pin.mia > svg:not(.i) { width: 55%; height: 55%; } /* triangolo sede COC dentro il cerchio */
+  .hero .head .t b { font-size: 1.15rem; }
+  .hero .note { background: var(--bg-body); border-radius: 10px; padding: 9px 11px; margin: 10px 0 0; font-size: .9rem; white-space: pre-line; }
+  .mini { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 8px 0 0; font-size: .86rem; color: var(--text-muted); }
+  .mini b { color: var(--text-main); }
+  /* procedura guidata squadra: grande e semplice */
+  #wizard { position: fixed; inset: 0; background: var(--bg-body); z-index: 1500; display: none; overflow: auto; }
+  #wizard.on { display: block; }
+  .wz { max-width: 560px; margin: 0 auto; min-height: 100%; display: flex; flex-direction: column; padding: 16px 16px 0; font-size: 17px; }
+  .wz-top { display: flex; align-items: center; gap: 10px; font-size: .95rem; }
+  .wz-bar { height: 8px; background: #e2e8f0; border-radius: 99px; overflow: hidden; margin: 10px 0 24px; }
+  .wz-bar i { display: block; height: 100%; background: var(--primary); transition: width .3s; }
+  .wz h2 { font-size: 1.55rem; letter-spacing: -0.02em; margin: 0 0 6px; outline: none; }
+  .wz .help { color: var(--text-muted); margin: 0 0 20px; font-size: 1rem; }
+  .wz-body { flex: 1; }
+  .wz label { font-size: .95rem; }
+  .wz input { font-size: 18px; padding: 13px 14px; min-height: 54px; border-radius: 12px; }
+  button.opt-big { width: 100%; justify-content: flex-start; gap: 14px; background: #fff; color: var(--text-main); border: 2px solid var(--border);
+    border-radius: 14px; padding: 14px 16px; min-height: 66px; margin-bottom: 10px; font-size: 1.08rem; font-weight: 600; text-align: left; }
+  button.opt-big:hover { background: #fff; border-color: var(--text-muted); }
+  button.opt-big[aria-pressed=true] { border-color: var(--primary); background: var(--primary-light); }
+  button.opt-big .dot { width: 20px; height: 20px; }
+  button.opt-big small { display: block; color: var(--text-muted); font-weight: 400; font-size: .88rem; margin-top: 2px; }
+  .wz-add { display: flex; gap: 8px; align-items: stretch; }
+  .wz-add input { margin: 0; flex: 1; min-width: 0; }
+  .wz-add button { min-height: 54px; font-size: 1rem; border-radius: 12px; }
+  .sugg { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 4px; }
+  .sugg button { min-height: 44px; font-size: .95rem; }
+  .wz-list { list-style: none; padding: 0; margin: 16px 0 8px; }
+  .wz-list li { display: flex; align-items: center; gap: 10px; background: #fff; border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; box-shadow: var(--shadow-soft); font-size: 1.05rem; }
+  .wz-foot { display: flex; gap: 10px; position: sticky; bottom: 0; background: var(--bg-body); padding: 14px 0 16px; margin-top: 16px; }
+  .wz-foot button { flex: 1; min-height: 58px; font-size: 1.1rem; justify-content: center; border-radius: 14px; }
+  /* cambio rapido di stato/postazione */
+  #sheet { position: fixed; inset: 0; background: rgba(15,23,42,.45); z-index: 1800; display: none; align-items: center; justify-content: center; }
+  #sheet.on { display: flex; }
+  .sheet-box { background: var(--bg-body); width: 100%; max-width: 460px; max-height: 88vh; overflow: auto; border-radius: var(--radius-lg); padding: 16px; box-shadow: var(--shadow-float); }
+  @media (max-width: 760px) { #sheet { align-items: flex-end; } .sheet-box { border-radius: var(--radius-lg) var(--radius-lg) 0 0; } }
+  .preset { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 4px; }
+  .campo-x { position: relative; } .campo-x input { padding-right: 44px; }
+  .campo-x .svuota { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); margin-top: -4px; width: 36px; height: 36px; min-height: 36px; padding: 0; border: 0;
+    border-radius: 50%; background: transparent; color: var(--text-muted); font-size: 1.4rem; line-height: 1; justify-content: center; box-shadow: none; }
+  .campo-x input:placeholder-shown + .svuota { display: none; }
+  .kbd-hint { display: none; }
+  @media (min-width: 761px) {
+    .sheet-box:has(.preset) { max-width: 540px; }
+    .sheet-box .formacts { flex-direction: row-reverse; justify-content: flex-start; }
+    .sheet-box .formacts > button:first-child { min-width: 120px; justify-content: center; }
+  }
+  @media (min-width: 761px) and (pointer: fine) { .kbd-hint { display: inline; margin-right: auto; font-size: .8rem; color: var(--text-muted, #64748b); } }
+  @media (max-width: 760px) { .preset { flex-wrap: nowrap; overflow-x: auto; margin: 0 -16px 4px; padding: 0 16px 4px; scrollbar-width: none; } .preset button { flex: none; } }
+  #toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); background: var(--text-main); color: #fff; border-radius: 14px; padding: 8px 8px 8px 16px;
+    display: none; align-items: center; gap: 12px; z-index: 2500; box-shadow: var(--shadow-float); font-weight: 600; max-width: 92vw; }
+  #toast.on { display: flex; }
+  #toast button { background: none; border-color: rgba(255,255,255,.4); color: #ffd54a; }
+  .quick { display: flex; align-items: center; gap: 12px; }
+  .quick .dot { width: 18px; height: 18px; }
+  .quick .t { flex: 1; } .quick .t small { display: block; color: var(--text-muted); font-size: .78rem; } .quick .t b { font-size: 1.05rem; }
+  .chip .mini-btn { flex: none; background: #fff; border: 1px solid var(--border); color: var(--text-main); min-height: 30px; width: 30px; padding: 0; justify-content: center; }
+  .chip .mini-btn:hover { background: var(--primary-light); }
+  .chip .mini-btn svg.i { width: 15px; height: 15px; }
+  fieldset { border: 0; padding: 0; margin: 0 0 6px; }
+  legend { font-weight: 700; font-size: .86rem; color: var(--primary); padding: 0; margin: 4px 0 8px; }
+  .sect { font-size: .78rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--text-muted); margin: 18px 2px 8px; }
+  .leaflet-popup-content-wrapper { border-radius: var(--radius-md); box-shadow: var(--shadow-float); }
+  .leaflet-popup-content { margin: 13px 15px; font: 14px 'Inter', 'Segoe UI', system-ui, sans-serif; min-width: 210px; }
+  .leaflet-popup-content .pl { list-style: none; padding: 0; margin: 8px 0; }
+  .leaflet-popup-content .pl li { display: flex; gap: 7px; align-items: center; margin: 4px 0; }
+  .leaflet-popup-content select { margin: 4px 0 0; }
+  .leaflet-popup-content .acts { margin-top: 8px; }
+  .leaflet-popup-content a.btn { color: #fff; } .leaflet-popup-content a.btn.light { color: var(--text-main); }
+
+  /* riepilogo, aggiornamenti, diario, richieste, messaggi, presenze */
+  .riep .stati { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+  .riep .st { flex-direction: column; align-items: flex-start; gap: 3px; background: var(--bg-body); color: var(--text-main); border: 2px solid transparent;
+    border-radius: 12px; padding: 8px 9px; min-height: 0; font-size: .72rem; font-weight: 600; text-align: left; }
+  .riep .st:hover { background: var(--primary-light); }
+  .riep .st b { font-size: 1.45rem; line-height: 1; }
+  .riep .st[aria-pressed=true] { border-color: var(--primary); background: var(--primary-light); }
+  button.warn { background: #fef3c7; color: #92400e; border-color: #fcd34d; }
+  button.warn:hover, button.warn[aria-pressed=true] { background: #fde68a; }
+  .sub { display: flex; flex-wrap: wrap; gap: 2px 8px; margin-top: 2px; }
+  .posatt { display: flex; gap: 3px; align-items: center; font-size: .78rem; font-weight: 600; color: var(--text-main); margin-top: 2px; }
+  .posatt svg.i { width: 13px; height: 13px; color: var(--primary); }
+  .pin.mia { width: 50px; height: 50px; border-width: 4px; box-shadow: 0 0 0 4px var(--primary), 0 4px 14px rgba(0,0,0,.45); }
+  .pin.mia svg.i { width: 25px; height: 25px; }
+  .pin-lbl { position: absolute; top: 58px; left: 50%; transform: translateX(-50%); background: var(--primary); color: #fff; font: 700 11px 'Inter', system-ui, sans-serif;
+    padding: 3px 8px; border-radius: 999px; white-space: nowrap; box-shadow: 0 2px 6px rgba(0,0,0,.3); }
+  .pin.altra { opacity: .6; transform: scale(.85); }
+  .agg { display: inline-flex; gap: 3px; align-items: center; font-size: .74rem; color: var(--text-muted); }
+  .agg svg.i { width: 13px; height: 13px; }
+  .agg.old { color: #b45309; font-weight: 700; }
+  .online { font-size: .72rem; color: #15803d; font-weight: 700; }
+  .online::before { content: '●'; margin-right: 3px; }
+  .card.alert { border-color: #dc2626; background: #fef2f2; }
+  .card.alert b { color: #991b1b; }
+  .card.msgnew { border-color: #f59e0b; background: #fffbeb; }
+  .card.msgnew .testo { font-size: 1.05rem; white-space: pre-line; margin: 8px 0 0; }
+  .voce { padding: 9px 0; border-top: 1px solid #eef2f6; font-size: .86rem; }
+  .voce.riga { display: flex; gap: 10px; align-items: center; } .voce.riga time { flex: none; width: 44px; }
+  .vh { display: flex; align-items: center; gap: 6px; margin-bottom: 2px; }
+  .vh time { margin-left: auto; }
+  .chi.dasq { background: #dbeafe; color: #1d4ed8; }
+  .diario-top { display: flex; gap: 8px; align-items: center; margin: -14px -14px 12px; padding: 14px 14px 10px; position: sticky; top: -14px; z-index: 5; background: var(--bg-body); }
+  .voce.dasq { border-left: 3px solid #60a5fa; padding-left: 9px; margin-left: -12px; }
+  .vnome { background: none; border: 0; padding: 0; min-height: 0; font: inherit; font-weight: 700; color: var(--text-main); cursor: pointer; box-shadow: none; }
+  .vnome:hover { color: var(--primary); text-decoration: underline; }
+  .diario-top select { flex: 1; min-width: 0; margin: 0; }
+  .diario-top .btn { flex: none; }
+  .voce:first-child, .giorno + .voce { border-top: 0; }
+  .giorno { font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; color: var(--text-muted); margin: 14px 0 2px; }
+  .giorno:first-child { margin-top: 0; }
+  .fine-evento { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-top: 24px; border: 1px dashed #fca5a5; box-shadow: none; }
+  .fine-evento .t { flex: 1 1 220px; } .fine-evento small { display: block; color: var(--text-muted); font-size: .8rem; margin-top: 2px; }
+  .voce time { color: var(--text-muted); font-variant-numeric: tabular-nums; font-size: .8rem; }
+  .chi { font-size: .66rem; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; color: var(--text-muted); background: var(--bg-body); padding: 1px 6px; border-radius: 99px; }
+  .plist { list-style: none; padding: 0; margin: 6px 0 0; }
+  .plist li { display: flex; gap: 8px; align-items: center; padding: 6px 0; border-top: 1px solid #eef2f6; }
+  .plist .n { flex: 1; min-width: 0; font-size: .88rem; font-weight: 600; }
+  .plist small { display: block; color: var(--text-muted); font-size: .76rem; font-weight: 400; }
+  .richgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .richgrid button { justify-content: flex-start; min-height: 54px; background: #fff; color: var(--text-main); border: 2px solid var(--border); border-radius: 14px; font-size: .9rem; text-align: left; }
+  .richgrid button:hover { border-color: var(--primary); background: var(--primary-light); }
+  .stato-r { align-self: flex-start; flex: none; line-height: 1.5; font-size: .74rem; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: #fef3c7; color: #92400e; white-space: nowrap; }
+  .stato-r.ok { background: #dcfce7; color: #166534; }
+  .gpspin { display: inline-flex; align-items: center; gap: 5px; background: #fff; border: 2px solid var(--c); border-radius: 999px; padding: 2px 8px 2px 4px;
+    font: 700 12px 'Inter', system-ui, sans-serif; white-space: nowrap; box-shadow: 0 2px 8px rgba(0,0,0,.3); color: var(--text-main); }
+  .gpspin::before { content: ''; width: 12px; height: 12px; border-radius: 50%; background: var(--c); }
+  .gpspin.vecchia { opacity: .55; }
+
+  @media (max-width: 760px) {
+    .diario-top { margin: -12px -12px 12px; padding: 12px 12px 10px; top: -12px; }
+    header { padding: env(safe-area-inset-top) max(10px, env(safe-area-inset-right)) 0 max(10px, env(safe-area-inset-left)); gap: 6px; flex-wrap: nowrap; }
+    header h1 small { display: none; }
+    header.dentro h1 { font-size: 0; gap: 0; }
+    #csBtn { min-height: 44px; padding: 0 12px 0 10px; gap: 4px; font-size: .82rem; white-space: nowrap; }
+    #cocInfo .btn, #logoutBtn { font-size: 0; gap: 0; width: 44px; height: 44px; padding: 0; justify-content: center; }
+    #app.on { display: block; position: relative; height: calc(100dvh - 56px - env(safe-area-inset-top)); }
+    #map { position: absolute; inset: 0 0 calc(62px + env(safe-area-inset-bottom)) 0; }
+    #side { position: absolute; inset: 0; width: auto; box-shadow: none; z-index: 1100; }
+    #content { height: 100%; padding: 12px max(12px, env(safe-area-inset-left)) calc(76px + env(safe-area-inset-bottom)); }
+    body.vista-mappa #side { position: static; } body.vista-mappa #content { display: none; }
+    .tabs, .tabs.solo-mobile { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 1200; border-top: 1px solid #e2e8f0; border-bottom: 0;
+      padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); box-shadow: 0 -4px 16px rgba(0,0,0,.08); }
+    .tabs .solo-mobile { display: flex; }
+    .tabs button { flex-direction: column; gap: 3px; min-height: 62px; padding: 6px 2px; font-size: .7rem; border-bottom: 0; border-top: 3px solid transparent; min-width: 0; }
+    .tabs button[aria-selected=true] { border-top-color: var(--primary); background: var(--primary-light); }
+    .tabs button svg.i { width: 22px; height: 22px; }
+    #toast { bottom: calc(76px + env(safe-area-inset-bottom)); }
+    .top-acts { flex-wrap: wrap; }
+    .riep .stati { grid-template-columns: repeat(2, 1fr); }
+    body.adding #app::before { content: 'Tocca la mappa nel punto scelto'; position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 1150;
+      background: #fef3c7; color: #92400e; font-weight: 700; padding: 10px 16px; border-radius: 999px; box-shadow: var(--shadow-float); white-space: nowrap; }
+    .sheet-box { max-height: 92dvh; padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+    .sheet-box .formacts > button:first-child { flex: 1; justify-content: center; }
+  }
+  /* dita e dispositivi di puntamento poco precisi: bersagli almeno 44 px (WCAG 2.5.5) */
+  @media (pointer: coarse) {
+    button, .btn { min-height: 44px; }
+    .btn.small, button.small, button.pen, .chip .mini-btn { min-height: 44px; min-width: 44px; }
+    .chip .mini-btn { width: 44px; }
+    .btn.round { width: 44px; height: 44px; }
+    input, select, textarea { min-height: 44px; font-size: max(16px, 1rem); }
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#content">Vai al contenuto</a>
+<header>
+  <h1><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>CastelSafe <small>Gestione emergenze</small></h1>
+  <a id="csBtn" class="btn on-dark" href="/CastelSafe/" aria-label="Torna a CastelSafe" title="Torna a CastelSafe" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>CastelSafe</a>
+  <span id="cocInfo"></span>
+  <button type="button" id="a11yBtn" class="on-dark" aria-label="Accessibilità: grandezza del testo e contrasto" title="Accessibilità">Aa</button>
+  <button id="logoutBtn" class="on-dark" hidden aria-label="Esci"></button>
+</header>
+
+<form id="login">
+  <h2>Accesso riservato</h2>
+  <div class="disclaimer" role="note"><b>Questa area è solo per Protezione Civile, COC e squadre di volontari.</b>
+    Se sei un cittadino non ti serve: allerte, mappe e numeri utili sono su CastelSafe.
+    In caso di pericolo chiama il <a href="tel:112">112</a>.</div>
+  <div id="lSq">
+  <button type="button" id="qrScan"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>Inquadra il QR d'invito</button>
+  <input type="file" id="qrFile" accept="image/*" capture="environment" hidden>
+  <label for="codice" style="display:block;margin:16px 0 4px">Oppure scrivi il codice squadra</label>
+  <input id="codice" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="es. K7MP3Q" style="text-transform:uppercase">
+  <button class="light">Entra come squadra</button>
+  </div>
+  <div class="sep" id="lSep">oppure</div>
+  <div id="lCoc">
+  <label for="pwd">Password COC</label>
+  <input id="pwd" type="password" autocomplete="current-password" enterkeyhint="go">
+  <button type="button" id="cocLogin" class="light">Entra come COC</button>
+  </div>
+  <p class="err" id="loginErr" role="alert"></p>
+</form>
+<div id="scanner" role="dialog" aria-modal="true" aria-label="Leggi il QR code" hidden>
+  <video id="scanVideo" playsinline muted></video>
+  <div class="scan-top"><h2>Inquadra il QR d'invito</h2><p id="scanMsg" role="status">Tieni il QR dentro il riquadro: si legge da solo</p></div>
+  <div class="mirino" aria-hidden="true"></div>
+  <div class="scan-acts"><div class="riga"><button type="button" id="scanTorch" class="light" hidden aria-pressed="false">Torcia</button><button type="button" id="scanImg" class="light">Carica immagine</button><button type="button" id="scanCode" class="light">Scrivi il codice</button></div>
+    <button type="button" id="scanStop">Annulla</button></div>
+</div>
+<p id="loginBack"><a class="btn light" href="/CastelSafe/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>Torna a CastelSafe</a></p>
+
+<main id="app">
+  <div id="map"></div>
+  <aside id="side"><nav class="tabs" id="tabs" role="tablist" hidden></nav><div id="content" tabindex="-1"></div></aside>
+</main>
+
+<div id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle"></div>
+<div id="telmenu" role="menu" hidden></div>
+<div id="toast" role="status" aria-live="polite"><span id="toastText"></span><button type="button" id="toastUndo">Annulla</button></div>
+<div id="wizard" role="dialog" aria-modal="true" aria-labelledby="wzTitle"></div>
+
+<div id="modal" role="dialog" aria-modal="true" aria-labelledby="qrTitle"><div>
+  <div class="etich" id="qrEtich"></div><h3 id="qrTitle"></h3><div id="qrBox"></div>
+  <p class="muted" id="qrText"></p>
+  <div class="qr-acts"><button type="button" id="qrShare" class="light">Condividi</button><button type="button" id="qrPrint" class="light">Stampa</button><button type="button" id="qrClose">Chiudi</button></div>
+</div></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const lines = (v) => String(v || '').split('\n').map((x) => x.trim()).filter(Boolean);
+
+// Icone SVG a tratto 24x24, stesso stile della web app CastelSafe
+const ICON_SVG = {
+  // interfaccia
+  phone: '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>',
+  naviga: '<path d="M12 2.5 19.5 21 12 17.2 4.5 21 12 2.5Z"/>',
+  qr: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM21 14v.01M14 21h.01M17.5 21H21v-3.5"/>',
+  centra: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',
+  modifica: '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+  piu: '<path d="M12 5v14M5 12h14"/>',
+  mappa: '<path d="M1 6v16l7-4 8 4 7-4V2l-7 4-8-4-7 4z"/><path d="M8 2v16M16 6v16"/>',
+  persona: '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+  pin: '<path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>',
+  elimina: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/>',
+  chiave: '<circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3 21 2M16 7l3 3M18.5 4.5l2 2"/>',
+  esci: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  mail: '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/>',
+  // basi (chiavi = server.py ICONE)
+  casa: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+  comando: '<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1zM4 22v-7"/>',
+  tenda: '<path d="M12 3 2 21h20L12 3z"/><path d="M12 12.5 8 21h8z"/>',
+  raccolta: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+  mezzi: '<path d="M1 5h13v12H1zM14 9h4l4 4v4h-8z"/><circle cx="5.5" cy="18.5" r="2"/><circle cx="17.5" cy="18.5" r="2"/>',
+  sanitario: '<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/>',
+  protezione: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/>',
+  attrezzi: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
+  radio: '<circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49M7.76 16.24a6 6 0 0 1 0-8.49M19.07 4.93a10 10 0 0 1 0 14.14M4.93 19.07a10 10 0 0 1 0-14.14"/>',
+  acqua: '<path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>',
+  ristoro: '<path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8zM6 1v3M10 1v3M14 1v3"/>',
+  fuoco: '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>',
+  energia: '<path d="M13 2 3 14h9l-1 8 10-12h-9z"/>',
+  cantiere: '<rect x="2" y="6" width="20" height="7" rx="1"/><path d="M8 6 4 13M14 6l-4 7M20 6l-4 7M6 13v7M18 13v7M4 20h4M16 20h4"/>', // transenna
+  pericolo: '<path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0zM12 9v4M12 17h.01"/>',
+  pc: '<path d="M12 4.5 20.5 19h-17z"/>',
+  giu: '<path d="m6 9 6 6 6-6"/>',
+  wa: '<path d="M21 11.5a8.4 8.4 0 0 1-12.6 7.3L3 21l2.2-5.4A8.4 8.4 0 1 1 21 11.5z"/>',
+  msg: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+  doc: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/>',
+  campana: '<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0"/>',
+  stampa: '<path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>',
+  orologio: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+  gps: '<path d="M3 11 22 2l-9 19-2-8-8-2z"/>',
+  parcheggio: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M9 17V7h4a3 3 0 0 1 0 6H9"/>',
+};
+// icona "Sede Protezione Civile" di CastelSafe: triangolo blu su cerchio arancio
+const PC_SVG = '<svg viewBox="0 0 20 20" aria-hidden="true"><polygon points="10,3 19,17 1,17" fill="#1a3a8f" stroke="#fff" stroke-width="1" stroke-linejoin="round"/></svg>';
+const pcBadge = (size) => `<span class="pc" style="width:${size}px;height:${size}px">${PC_SVG.replace('<svg', `<svg width="${Math.round(size * 0.55)}" height="${Math.round(size * 0.55)}"`)}</span>`;
+const ico = (k) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICON_SVG[k] || ICON_SVG.casa}</svg>`;
+const NOMI_ICONE = { casa: 'Sede', comando: 'Comando', tenda: 'Campo', raccolta: 'Punto di raccolta', mezzi: 'Mezzi', sanitario: 'Sanitario',
+  protezione: 'Protezione civile', attrezzi: 'Officina', radio: 'Radio', acqua: 'Idraulico', ristoro: 'Ristoro', fuoco: 'Antincendio',
+  pc: 'Sede COC', energia: 'Energia', cantiere: 'Transenna', pericolo: 'Pericolo', parcheggio: 'Parcheggio' };
+
+const COLORI = ['#8d021f', '#c2410c', '#ca8a04', '#15803d', '#0e8a8a', '#1d4ed8', '#7e22ce', '#78350f', '#475569'];
+const STATI = {
+  disponibile: ['Disponibile', '#16a34a'], impegnata: ['In intervento', '#ea580c'],
+  trasferimento: ['In trasferimento', '#2563eb'], fuori: ['Fuori servizio', '#94a3b8'],
+};
+// ogni scheda tiene il suo login (un invito aperto in un'altra scheda non lo sostituisce); una scheda nuova riprende l'ultimo
+let token = sessionStorage.getItem('squadre-token') || localStorage.getItem('squadre-token');
+let state = null, map, markers = L.layerGroup(), addingBase = false, addingSede = false;
+let tab = localStorage.getItem('squadre-tab') || 'basi', vistaMappa = false;
+const tabMappa = () => `<button role="tab" class="solo-mobile" aria-selected="${vistaMappa}" data-act="tab" data-id="mappa">${ico('mappa')}Mappa</button>`;
+// su smartphone mappa e pannello si alternano: le azioni "centra"/"tocca la mappa" portano alla mappa
+// tutte le postazioni e le squadre col GPS nello schermo (sul telefono la mappa è stretta)
+function inquadra() {
+  const pts = [...postazioni().map((p) => [p.lat, p.lon]), ...state.squadre.filter((s) => s.gps).map((s) => [s.gps.lat, s.gps.lon])];
+  if (pts.length > 1) map.fitBounds(pts, { padding: [40, 40], maxZoom: 16 }); else if (pts.length) map.setView(pts[0], 16);
+}
+// scorre solo il pannello: scrollIntoView sposterebbe anche la pagina intera (l'intestazione esce dallo schermo)
+function mostraIn(el, centra) {
+  if (!el) return;
+  const c = $('content'), r = el.getBoundingClientRect(), rc = c.getBoundingClientRect();
+  if (!centra && r.top >= rc.top && r.bottom <= rc.bottom) return;
+  c.scrollTo({ top: c.scrollTop + r.top - rc.top - (centra ? Math.max(12, (rc.height - r.height) / 2) : 12), behavior: centra ? 'smooth' : 'auto' });
+}
+function mostraMappa(si = true) { vistaMappa = si; document.body.classList.toggle('vista-mappa', si); if (si) setTimeout(() => map?.invalidateSize(), 0); }
+let editing = null;      // id della postazione in modifica: il resto è sola lettura
+let lastCreated = null;
+let wiz = null;          // procedura guidata della squadra: { step, d, ret }
+let okMsg = null;
+const aperte = new Set(); // schede squadra aperte nel COC: restano aperte agli aggiornamenti
+let filtro = null;       // filtro del riepilogo: uno stato oppure 'silenti'
+let diarioSq = '';       // filtro del diario per squadra
+let skew = 0;            // differenza tra l'orologio del server e quello del telefono
+let noti = null;         // richieste (COC) o messaggi (squadra) già segnalati, per suonare solo per i nuovi
+let gpsWatch = null, gpsLast = 0, gpsPos = null, gpsInviata = null, wakeLock = null;
+// GPS ogni GPS_MOVIMENTO ms mentre ci si muove, ogni GPS_FERMI ms da fermi
+const GPS_MOVIMENTO = 10000, GPS_FERMI = 20000;
+// con lo schermo spento il browser sospende la pagina e il GPS: finché si condivide lo schermo resta acceso
+async function schermoAcceso(si) {
+  if (!si) { wakeLock?.release().catch(() => {}); wakeLock = null; return; }
+  if (wakeLock || !('wakeLock' in navigator) || document.hidden) return;
+  try { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); } catch { /* batteria scarica o non permesso */ }
+}
+document.addEventListener('visibilitychange', () => { if (gpsWatch !== null && !document.hidden) schermoAcceso(true); });
+const SILENZIO = 30 * 60; // dopo 30 minuti senza notizie la squadra viene evidenziata
+let sheet = null;        // pannello aperto: cambio rapido { field, sid } o modifica di un campo { edit, sid }
+
+$('logoutBtn').innerHTML = ico('esci') + 'Esci';
+
+// ---------- rete ----------
+async function api(method, path, body) {
+  const r = await fetch('/api/' + path, {
+    method, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (token || '') },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await r.json().catch(() => ({}));
+  if (r.status === 401 && path !== 'login') logout();
+  if (!r.ok) throw new Error(data.errore || 'Errore ' + r.status);
+  return data;
+}
+
+async function login(body) {
+  $('loginErr').textContent = '';
+  try {
+    token = (await api('POST', 'login', body)).token;
+    localStorage.setItem('squadre-token', token);
+    await start();
+  } catch (e) { $('loginErr').textContent = e.message; }
+}
+// sul computer accede quasi sempre il COC: il suo accesso va in cima ed è il pulsante principale (sul telefono prima il QR delle squadre)
+if (matchMedia('(min-width: 761px)').matches) {
+  $('login').insertBefore($('lCoc'), $('lSq')); $('login').insertBefore($('lSep'), $('lSq'));
+  $('cocLogin').classList.remove('light'); $('qrScan').classList.add('light');
+}
+$('login').onsubmit = (e) => { e.preventDefault(); document.activeElement === $('pwd') ? login({ password: $('pwd').value }) : login({ codice: $('codice').value }); };
+
+// QR d'invito: dal vivo con la fotocamera (solo su HTTPS: da http si passa alla versione sicura); la foto resta di riserva
+const caricaJsQR = () => window.jsQR ? Promise.resolve() : new Promise((ok, ko) => {
+  const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js';
+  s.onload = ok; s.onerror = () => ko(new Error('Lettore QR non disponibile: serve la connessione a Internet. Scrivi il codice a mano.'));
+  document.head.append(s);
+});
+// cerca un QR in un'immagine o nel fotogramma del video, ridotto a "lato" pixel
+async function trovaQr(src, w, h, lato) {
+  if ('BarcodeDetector' in window) {
+    try { const r = await new BarcodeDetector({ formats: ['qr_code'] }).detect(src); return r[0]?.rawValue || null; } catch { /* si prova con jsQR */ }
+  }
+  await caricaJsQR();
+  const k = Math.min(1, lato / Math.max(w, h)), c = document.createElement('canvas');
+  c.width = Math.round(w * k); c.height = Math.round(h * k);
+  const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(src, 0, 0, c.width, c.height);
+  return jsQR(x.getImageData(0, 0, c.width, c.height).data, c.width, c.height)?.data || null;
+}
+async function leggiQr(file) {
+  const img = await createImageBitmap(file);
+  return await trovaQr(img, img.width, img.height, 1600) || await trovaQr(img, img.width, img.height, 800); // foto grandi: si rimpicciolisce
+}
+const codiceDaQr = (testo) => {
+  try { const c = new URL(testo).searchParams.get('codice'); if (c) return c; } catch { /* non è un link */ }
+  return /^[A-Z0-9]{6}$/i.test(testo.trim()) ? testo.trim() : null;
+};
+// lettura istantanea dal vivo: il browser la consente solo su HTTPS o localhost
+let scanStream = null;
+function chiudiScanner() { scanStream?.getTracks().forEach((t) => t.stop()); scanStream = null; $('scanner').hidden = true; $('scanner').querySelector('.mirino').classList.remove('ok'); }
+const scanMsg = (t, err) => { $('scanMsg').textContent = t; $('scanMsg').classList.toggle('err', !!err); };
+// shortcut: porta HTTPS fissa (HTTPS_PORT del server), da passare dal server se un giorno cambia
+const HTTPS_PORT = 8443;
+async function apriScanner() {
+  if (!window.isSecureContext && location.protocol === 'http:') { // fotocamera dal vivo solo su https: si passa alla versione sicura
+    if (!confirm('Per leggere il QR con la fotocamera si apre la versione sicura della pagina.\n\nLa prima volta il telefono avvisa che il certificato non è verificato: tocca "Avanzate" e poi "Procedi" (o "Visita il sito"). Succede solo la prima volta.')) return;
+    return location.assign(`https://${location.hostname}:${HTTPS_PORT}/?scan=1`);
+  }
+  if (!navigator.mediaDevices?.getUserMedia) return $('qrFile').click();
+  $('loginErr').textContent = '';
+  try {
+    scanStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+  } catch { return $('qrFile').click(); } // permesso negato o nessuna fotocamera: si ripiega sulla foto
+  const v = $('scanVideo'); v.srcObject = scanStream; $('scanner').hidden = false; await v.play();
+  const traccia = scanStream.getVideoTracks()[0], frontale = traccia.getSettings?.().facingMode !== 'environment' && !matchMedia('(pointer: coarse)').matches;
+  v.classList.toggle('specchio', frontale); // webcam del computer: immagine a specchio, così il QR si sposta nel verso giusto
+  scanMsg(frontale ? 'Mostra il QR alla webcam, dentro il riquadro' : 'Tieni il QR dentro il riquadro: si legge da solo');
+  const torcia = !!traccia.getCapabilities?.().torch; // torcia: solo dove il telefono la espone
+  $('scanTorch').hidden = !torcia; $('scanTorch').setAttribute('aria-pressed', 'false'); $('scanTorch').textContent = 'Accendi torcia';
+  $('scanStop').focus();
+  while (scanStream) {
+    if (v.videoWidth) {
+      try {
+        const testo = await trovaQr(v, v.videoWidth, v.videoHeight, 720), codice = testo && codiceDaQr(testo);
+        if (codice) {
+          $('scanner').querySelector('.mirino').classList.add('ok'); scanMsg('QR letto, accesso in corso…'); navigator.vibrate?.(80);
+          await new Promise((r) => setTimeout(r, 350)); chiudiScanner(); $('codice').value = codice.toUpperCase(); return login({ codice });
+        }
+        if (testo) scanMsg('Questo QR non è un invito per una squadra', true);
+      } catch (e) { chiudiScanner(); $('loginErr').textContent = e.message; return; }
+    }
+    await new Promise((r) => setTimeout(r, 200));
+  }
+}
+$('scanStop').onclick = chiudiScanner;
+$('scanCode').onclick = () => { chiudiScanner(); $('codice').focus(); };
+$('scanImg').onclick = () => { chiudiScanner(); $('qrFile').click(); }; // QR ricevuto per email o in chat: si carica lo screenshot
+$('scanTorch').onclick = async () => {
+  const b = $('scanTorch'), on = b.getAttribute('aria-pressed') !== 'true';
+  try { await scanStream.getVideoTracks()[0].applyConstraints({ advanced: [{ torch: on }] }); b.setAttribute('aria-pressed', on); b.textContent = on ? 'Spegni torcia' : 'Accendi torcia'; } catch { b.hidden = true; }
+};
+$('qrScan').onclick = apriScanner;
+$('qrFile').onchange = async () => {
+  const file = $('qrFile').files[0]; $('qrFile').value = '';
+  if (!file) return;
+  $('loginErr').textContent = '';
+  try {
+    const testo = await leggiQr(file), codice = testo && codiceDaQr(testo);
+    if (!codice) throw new Error(testo ? 'Questo QR non è un invito per una squadra.' : 'Nessun QR trovato nella foto: riprova più vicino e con più luce.');
+    $('codice').value = codice.toUpperCase();
+    login({ codice });
+  } catch (e) { $('loginErr').textContent = e.message; }
+};
+$('cocLogin').onclick = () => login({ password: $('pwd').value });
+
+function logout() {
+  gpsStop(true); noti = null;
+  if (token) fetch('/api/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + token } });
+  if (localStorage.getItem('squadre-token') === token) localStorage.removeItem('squadre-token');
+  sessionStorage.removeItem('squadre-token');
+  token = null; editing = null; state = null; closeWizard(); closeSheet();
+  $('app').classList.remove('on'); $('login').hidden = $('loginBack').hidden = false; $('logoutBtn').hidden = $('csBtn').hidden = true; document.querySelector('header').classList.remove('dentro'); $('cocInfo').innerHTML = '';
+}
+$('logoutBtn').onclick = logout;
+let a11y = JSON.parse(localStorage.getItem('squadre-a11y') || '{}');
+function applicaA11y() {
+  document.documentElement.style.fontSize = ['100%', '115%', '130%'][a11y.testo || 0];
+  document.documentElement.classList.toggle('contrasto', !!a11y.contrasto);
+  localStorage.setItem('squadre-a11y', JSON.stringify(a11y));
+}
+function apriA11y() {
+  sheet = { a11y: true };
+  const sc = (k, v, l) => `<button type="button" class="${(a11y[k] || 0) === v ? '' : 'light'}" data-act="a11y" data-k="${k}" data-v="${v}" aria-pressed="${(a11y[k] || 0) === v}">${l}</button>`;
+  $('sheet').innerHTML = `<div class="sheet-box"><div class="wz-top"><b id="sheetTitle" style="flex:1;font-size:1.1rem">Accessibilità</b>
+    <button type="button" class="light small" data-s="close">Chiudi</button></div>
+    <p class="lbl" style="margin:14px 0 0">Grandezza del testo</p><div class="a11y-row tre">${[['Normale', 16], ['Grande', 21], ['Molto grande', 26]].map(([l, px], v) => sc('testo', v, `<span class="aa" style="font-size:${px}px" aria-hidden="true">A</span><small>${l}</small>`)).join('')}</div>
+    <p class="lbl" style="margin:0">Contrasto</p><div class="a11y-row">${sc('contrasto', 0, 'Normale')}${sc('contrasto', 1, 'Alto')}</div>
+    <p class="muted" style="margin:0">Le scelte restano su questo dispositivo. ${matchMedia('(pointer: coarse)').matches
+      ? 'Si può anche ingrandire con due dita e usare il lettore di schermo del telefono.' : 'Si può anche ingrandire tutta la pagina con Ctrl + e Ctrl − (Ctrl 0 per tornare normale) e usare il lettore di schermo del computer.'}</p></div>`;
+  $('sheet').classList.add('on');
+  $('sheet').querySelector('[aria-pressed=true]')?.focus();
+}
+$('a11yBtn').onclick = apriA11y;
+$('sheet').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-act=a11y]');
+  if (b) { e.stopPropagation(); a11y[b.dataset.k] = +b.dataset.v; applicaA11y(); apriA11y(); }
+});
+applicaA11y();
+
+async function start() {
+  state = await getStato();
+  sessionStorage.setItem('squadre-token', token);
+  $('login').hidden = $('loginBack').hidden = true; $('app').classList.add('on'); $('logoutBtn').hidden = $('csBtn').hidden = false; document.querySelector('header').classList.add('dentro');
+  if (!map) {
+    map = L.map('map', { zoomControl: false }).setView([45.6717, 11.9272], 14);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap' }).addTo(map);
+    markers.addTo(map);
+    map.on('click', onMapClick);
+    map.on('popupopen', () => { popupAperto = true; }).on('popupclose', () => { popupAperto = false; });
+    // pulsanti tondi come nella mappa di CastelSafe
+    const Comandi = L.Control.extend({ onAdd() {
+      const box = L.DomUtil.create('div', 'map-ctrl');
+      const SVG = (d) => `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+      [['Ingrandisci', SVG('<path d="M12 5v14M5 12h14"/>'), () => map.zoomIn()],
+       ['Rimpicciolisci', SVG('<path d="M5 12h14"/>'), () => map.zoomOut()],
+       ['La mia posizione', SVG('<circle cx="12" cy="12" r="3" fill="currentColor"/><circle cx="12" cy="12" r="8"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/>'), (b) => { b.disabled = true; map.locate({ setView: true, maxZoom: 16 }); }],
+      ].forEach(([label, svg, fn]) => {
+        const b = L.DomUtil.create('button', 'map-btn', box);
+        b.type = 'button'; b.title = label; b.setAttribute('aria-label', label); b.innerHTML = svg;
+        L.DomEvent.on(b, 'click', (e) => { L.DomEvent.stop(e); fn(b); });
+      });
+      L.DomEvent.disableClickPropagation(box);
+      return box;
+    } });
+    new Comandi({ position: 'topright' }).addTo(map);
+    let io = null;
+    const fineLocate = () => { const b = document.querySelector('.map-btn[title="La mia posizione"]'); if (b) b.disabled = false; };
+    map.on('locationfound', (e) => {
+      fineLocate();
+      io?.forEach((l) => map.removeLayer(l));
+      io = [L.circle(e.latlng, { radius: e.accuracy / 2, color: '#2563eb', fillColor: '#3b82f6', fillOpacity: 0.15, weight: 1.5, interactive: false }).addTo(map),
+        L.marker(e.latlng, { interactive: false, keyboard: false, icon: L.divIcon({ className: 'user-location-icon', iconSize: [22, 22], iconAnchor: [11, 11],
+          html: '<span class="user-location-pulse"></span><span class="user-location-dot"></span>' }) }).addTo(map)];
+    });
+    map.on('locationerror', () => { fineLocate(); alert(isSecureContext ? 'Impossibile rilevare la posizione: controlla i permessi GPS del browser.' : `La posizione si legge solo dalla versione sicura della pagina: https://${location.hostname}:${HTTPS_PORT}`); });
+  }
+  setTimeout(() => map.invalidateSize(), 0);
+  const mia = state.ruolo === 'squadra' && base(state.squadre[0].postazione_id);
+  render();
+  if (mia) map.setView([mia.lat, mia.lon], 16); else inquadra();
+  if (state.ruolo === 'coc' && !state.coc.sede_indirizzo) { // primo avvio: indirizzo della sede preso da OSM
+    const ind = await indirizzoOSM(state.coc.sede_lat, state.coc.sede_lon);
+    if (ind) { await api('PUT', 'coc', { sede_indirizzo: ind }); await reload(); }
+  }
+  const s0 = state.squadre[0];
+  if (state.ruolo === 'squadra' && localStorage.getItem('squadre-gps') && isSecureContext) gpsStart();
+  if (state.ruolo === 'squadra' && !s0.capo && !s0.membri.length) openWizard('mia'); // primo accesso: si parte guidati
+}
+async function getStato() {
+  const st = await api('GET', 'stato');
+  skew = st.ora - Date.now() / 1000;
+  notifiche(st);
+  return st;
+}
+async function reload() { state = await getStato(); render(); }
+
+// suono + avviso solo per le cose nuove (non al primo caricamento)
+function notifiche(st) {
+  const ids = st.ruolo === 'coc' ? st.richieste.filter((r) => !r.gestita).map((r) => r.id) : st.messaggi.filter((m) => !m.letto).map((m) => m.id);
+  const nuovi = noti ? ids.filter((i) => !noti.has(i)) : [];
+  noti = new Set([...(noti || []), ...ids]);
+  if (nuovi.length) { beep(); toast(st.ruolo === 'coc' ? 'Nuova richiesta da una squadra' : 'Nuovo messaggio dal COC'); }
+}
+let actx;
+function beep() {
+  navigator.vibrate?.([200, 100, 200]);
+  try {
+    actx = actx || new AudioContext();
+    for (const [f, t0] of [[880, 0], [1175, 0.25]]) {
+      const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime + t0;
+      o.frequency.value = f; g.gain.setValueAtTime(0.25, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.4);
+      o.connect(g).connect(actx.destination); o.start(t); o.stop(t + 0.4);
+    }
+  } catch { /* audio non disponibile */ }
+}
+
+// ---------- piccoli pezzi ----------
+// la sede COC è sempre la prima postazione (id 'coc'): le squadre possono essere assegnate lì
+const cocPost = () => ({ id: 'coc', coc: true, nome: state.coc.sede_nome || 'Sede COC', note: state.coc.sede_indirizzo,
+  lat: state.coc.sede_lat, lon: state.coc.sede_lon, icona: 'pc', colore: '#ff6600' });
+const postazioni = () => [cocPost(), ...state.postazioni];
+const base = (id) => postazioni().find((p) => p.id === id);
+const squadra = (id) => state.squadre.find((s) => s.id === id);
+const gmaps = (p) => `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lon}`;
+const inviteUrl = (s) => `${location.origin}${location.pathname}?codice=${s.codice}`;
+const stato = (s) => STATI[s.stato] || STATI.disponibile;
+const dot = (s) => `<span class="dot" style="background:${stato(s)[1]}" title="${stato(s)[0]}" role="img" aria-label="${stato(s)[0]}"></span>`;
+const nMembri = (s) => s.membri ? s.membri.length : (s.n_membri || 0);
+const inBase = (pid) => [...state.squadre, ...state.altre].filter((s) => (s.postazione_id || null) === pid);
+const plur = (n, uno, tanti) => `${n} ${n === 1 ? uno : tanti}`;
+const persone = (list) => list.reduce((n, s) => n + nMembri(s), 0);
+const sede = () => ({ lat: state.coc.sede_lat, lon: state.coc.sede_lon });
+const adesso = () => Math.floor(Date.now() / 1000 + skew);
+const ora = (t) => {
+  const d = new Date(t * 1000), oggi = d.toDateString() === new Date().toDateString();
+  return (oggi ? '' : d.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' }) + ' ') + d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+};
+const oraPiena = (t) => t ? new Date(t * 1000).toLocaleString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+const fa = (t) => { const m = Math.floor((adesso() - t) / 60); return m < 1 ? 'adesso' : m < 60 ? m + ' min fa' : `${Math.floor(m / 60)} h ${m % 60} min fa`; };
+const durata = (sec) => `${Math.floor(sec / 3600)}h ${String(Math.floor(sec / 60) % 60).padStart(2, '0')}m`;
+const silente = (s) => s.aggiornata && s.stato !== 'fuori' && adesso() - s.aggiornata > SILENZIO;
+const aggTxt = (s) => s.aggiornata ? `<span class="agg${silente(s) ? ' old' : ''}">${ico('orologio')}aggiornata ${fa(s.aggiornata)}</span>` : '';
+const online = (s) => state.visto?.[s.id] && adesso() - state.visto[s.id] < 20 ? '<span class="online" title="L\'app della squadra è aperta adesso">in linea</span>' : '';
+const telHref = (n, sms) => (sms ? 'sms:' : 'tel:') + esc(n.replace(/[^\d+]/g, ''));
+// wa.me vuole il prefisso internazionale senza +: i numeri senza prefisso si considerano italiani
+const waHref = (n) => { const d = n.replace(/[^\d+]/g, '').replace(/^(\+|00)/, ''); return 'https://wa.me/' + (/^(\+|00)/.test(n.trim()) ? d : '39' + d); };
+
+function telMenu(a) {
+  const m = $('telmenu'), r = innerWidth <= 760 ? { left: 0, top: 0, width: innerWidth, height: innerHeight } : $('map').getBoundingClientRect(); // al centro della mappa
+  m.innerHTML = JSON.parse(a.dataset.tel).map(([l, n]) => `<div class="tm"><b>${esc(l || n)}</b>${l ? `<small>${esc(n)}</small>` : ''}
+    <div class="acts"><a class="btn small" role="menuitem" href="${telHref(n)}">${ico('phone')}Chiama</a><a class="btn light small" role="menuitem" href="${telHref(n, true)}">${ico('msg')}Messaggio</a><a class="btn light small" role="menuitem" href="${waHref(n)}" target="_blank" rel="noopener">${ico('wa')}WhatsApp</a></div></div>`).join('');
+  m.hidden = false;
+  const w = m.offsetWidth, h = m.offsetHeight;
+  m.style.left = Math.max(8, Math.min(r.left + (r.width - w) / 2, innerWidth - w - 8)) + 'px';
+  m.style.top = Math.max(8, Math.min(r.top + (r.height - h) / 2, innerHeight - h - 8)) + 'px';
+  m.querySelector('a').focus();
+}
+const closeTel = () => { $('telmenu').hidden = true; };
+document.addEventListener('click', (e) => { if (!e.target.closest('#telmenu, [data-act="tel"]')) closeTel(); }, true);
+$('telmenu').addEventListener('click', (e) => { if (e.target.closest('a')) setTimeout(closeTel); });
+addEventListener('scroll', closeTel, true);
+addEventListener('resize', closeTel);
+
+const btn = {
+  tel: (n, label = 'Chiama', cls = '') => btn.tels([['', n]], label, cls),
+  tels: (lista, label = 'Telefono', cls = '') => {
+    lista = lista.filter(([, n]) => n);
+    return lista.length ? `<a class="btn ${cls}" href="${telHref(lista[0][1])}" data-act="tel" data-tel="${esc(JSON.stringify(lista))}" aria-haspopup="menu" aria-label="${esc(label || 'Telefono')}: chiama o scrivi">${ico('phone')}${esc(label)}</a>` : '';
+  },
+  maps: (p, cls = 'light') => `<a class="btn ${cls}" href="${gmaps(p)}" target="_blank" rel="noopener">${ico('naviga')}Naviga</a>`,
+  act: (act, id, icon, label, cls = 'light') => `<button type="button" class="${cls}" data-act="${act}" data-id="${esc(id)}">${icon ? ico(icon) : ''}${label}</button>`,
+};
+
+let qrStampa = null;
+let qrLink = null;
+const condividi = () => navigator.share && matchMedia('(pointer: coarse)').matches;
+// nota: HTML già escapato
+function showQr(etichetta, title, text, stampaFn, nota) {
+  qrStampa = stampaFn; qrLink = { title: etichetta + ' ' + title, url: text };
+  const qr = qrcode(0, 'M'); qr.addData(text); qr.make();
+  $('qrEtich').textContent = etichetta;
+  $('qrTitle').textContent = title;
+  $('qrBox').innerHTML = qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
+  $('qrText').innerHTML = nota;
+  $('qrShare').textContent = condividi() ? 'Condividi' : 'Copia link';
+  $('modal').classList.add('on'); $('qrClose').focus();
+}
+const closeQr = () => $('modal').classList.remove('on');
+$('qrClose').onclick = closeQr;
+$('qrPrint').onclick = () => qrStampa?.();
+// condividi il link (WhatsApp, SMS...) o, se il browser non lo permette, copialo
+$('qrShare').onclick = async () => {
+  if (condividi()) return navigator.share(qrLink).catch(() => {});
+  try { await navigator.clipboard.writeText(qrLink.url); $('qrShare').textContent = 'Copiato ✓'; } catch { prompt('Copia il link:', qrLink.url); }
+};
+$('modal').onclick = (e) => { if (e.target.id === 'modal') closeQr(); };
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  closeQr(); closeSheet(); closeTel(); chiudiScanner();
+  if (addingBase || addingSede) { addingBase = addingSede = false; document.body.classList.remove('adding'); render(); }
+});
+
+// ---------- mappa ----------
+const miaPost = (p) => state.ruolo === 'squadra' && p.id === state.squadre[0].postazione_id;
+function pinIcon(p, count) {
+  if (miaPost(p)) return L.divIcon({ className: '', iconSize: [50, 50], iconAnchor: [25, 25], popupAnchor: [0, -25],
+    html: `<div class="pin mia" style="background:${esc(p.colore)}">${p.coc ? PC_SVG : ico(p.icona)}<span class="pin-lbl">La vostra postazione</span></div>` });
+  const altra = state.ruolo === 'squadra' ? ' altra' : '';
+  return L.divIcon({ className: '', iconSize: [38, 38], iconAnchor: [19, 19], popupAnchor: [0, -19],
+    html: `<div class="pin${altra}" style="background:${esc(p.colore)}">${ico(p.icona)}${count ? `<b>${count}</b>` : ''}</div>` });
+}
+
+function renderMarkers() {
+  markers.clearLayers();
+  for (const p of postazioni()) {
+    const sq = inBase(p.id);
+    const altre = state.ruolo === 'coc' ? state.squadre.filter((s) => s.postazione_id !== p.id) : [];
+    const html = `<div class="head">${p.coc ? pcBadge(32) : `<span class="ico" style="--c:${esc(p.colore)};width:32px;height:32px">${ico(p.icona)}</span>`}
+        <div class="t"><b>${esc(p.nome)}</b><small>${p.coc ? 'Sede COC · ' : ''}${sq.length ? plur(sq.length, 'squadra', 'squadre') + ' · ' + plur(persone(sq), 'persona', 'persone') : 'nessuna squadra'}</small></div></div>
+      ${p.note ? `<p class="muted" style="margin:6px 0 0">${esc(p.note)}</p>` : ''}
+      <ul class="pl">${sq.map((s) => `<li>${dot(s)} ${esc(s.nome)} <span class="muted">· ${nMembri(s)} pers.</span></li>`).join('')}</ul>
+      ${altre.length ? `<select data-assign="${p.id}" aria-label="Assegna una squadra a questa postazione"><option value="">+ Assegna una squadra qui…</option>${altre.map((s) => `<option value="${s.id}">${esc(s.nome)}${s.postazione_id ? ' (da ' + esc(base(s.postazione_id)?.nome) + ')' : ''}</option>`).join('')}</select>` : ''}
+      <div class="acts">${btn.maps(p)}${p.coc && state.ruolo !== 'coc' ? btn.tel(state.coc.telefono, 'Sala') : ''}${btn.act('qr-base', p.id, 'qr', 'QR')}</div>`;
+    const icon = p.coc && !miaPost(p) ? L.divIcon({ className: '', iconSize: [34, 34], iconAnchor: [17, 17], popupAnchor: [0, -17], html: `<div class="pin pc">${PC_SVG}</div>` }) : pinIcon(p, persone(sq));
+    L.marker([p.lat, p.lon], { title: p.nome, icon, zIndexOffset: miaPost(p) ? 3000 : p.coc ? 1000 : 0 }).bindPopup(html).addTo(markers);
+  }
+  if (state.ruolo !== 'coc') return;
+  for (const s of state.squadre) {
+    const g = s.gps;
+    if (!g || adesso() - g.t > 3 * 3600) continue; // dopo 3 ore la posizione non serve più
+    const vecchia = adesso() - g.t > 10 * 60;
+    L.marker([g.lat, g.lon], { title: s.nome, zIndexOffset: 2000,
+      icon: L.divIcon({ className: '', iconSize: null, iconAnchor: [8, 10], html: `<div class="gpspin${vecchia ? ' vecchia' : ''}" style="--c:${stato(s)[1]}">${esc(s.nome)}</div>` }) })
+      .bindPopup(`<div class="head">${dot(s)}<div class="t"><b>${esc(s.nome)}</b><small>${esc(stato(s)[0])} · posizione ${fa(g.t)}${g.acc ? ' · ±' + g.acc + ' m' : ''}</small></div></div>
+        <div class="acts">${btn.maps({ lat: g.lat, lon: g.lon })}${btn.tel(s.telefono, 'Capo')}${btn.act('open-sq', s.id, '', 'Scheda')}</div>`).addTo(markers);
+  }
+}
+
+// indirizzo da OpenStreetMap (Nominatim), es. "Via Roma 12, Castelfranco Veneto"; '' se non disponibile
+async function indirizzoOSM(lat, lon) {
+  try {
+    const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&accept-language=it&lat=${lat}&lon=${lon}`);
+    const a = (await r.json()).address || {};
+    const via = [a.road || a.pedestrian || a.square, a.house_number].filter(Boolean).join(' ');
+    return [via, a.city || a.town || a.village].filter(Boolean).join(', ');
+  } catch { return ''; }
+}
+
+async function onMapClick(e) {
+  if (addingSede) {
+    addingSede = false; document.body.classList.remove('adding');
+    const { lat, lng } = e.latlng;
+    await api('PUT', 'coc', { sede_lat: lat, sede_lon: lng, sede_indirizzo: await indirizzoOSM(lat, lng) });
+    mostraMappa(false); return reload();
+  }
+  if (!addingBase) return;
+  addingBase = false; document.body.classList.remove('adding');
+  const n = state.postazioni.length + 1;
+  const p = await api('POST', 'postazioni', { nome: 'Postazione ' + n, lat: e.latlng.lat, lon: e.latlng.lng, colore: COLORI[(n - 1) % COLORI.length] });
+  editing = p.id; tab = 'basi'; mostraMappa(false);
+  await reload();
+  $('content').querySelector('form [name=nome]')?.select();
+}
+
+async function assign(sid, pid) {
+  try { await api('PUT', 'squadre/' + sid, { postazione_id: pid || null }); } finally { await reload(); }
+}
+
+// ---------- disegno ----------
+function render() {
+  const c = state.coc;
+  $('cocInfo').innerHTML = state.ruolo !== 'coc' && c.telefono ? btn.tel(c.telefono, 'Sala operativa COC', 'on-dark') : '';
+  renderMarkers();
+  const y = $('content').scrollTop;
+  let html;
+  if (state.ruolo === 'coc') {
+    const t = [['basi', 'pin', `Postazioni (${postazioni().length})`], ['squadre', 'raccolta', `Squadre (${state.squadre.length})`], ['coc', 'phone', 'COC'], ['diario', 'doc', 'Diario']];
+    $('tabs').hidden = false; $('tabs').className = 'tabs';
+    $('tabs').innerHTML = t.map(([id, i, l]) => `<button role="tab" aria-selected="${!vistaMappa && tab === id}" data-act="tab" data-id="${id}">${ico(i)}${l}</button>`).join('') + tabMappa();
+    html = richiesteAperte() + ({ basi: viewBasi, squadre: viewSquadre, coc: viewCoc, diario: viewDiario }[tab] || viewBasi)();
+  } else {
+    $('tabs').hidden = false; $('tabs').className = 'tabs solo-mobile';
+    $('tabs').innerHTML = `<button role="tab" aria-selected="${!vistaMappa}" data-act="tab" data-id="mia">${ico('persona')}La squadra</button>` + tabMappa();
+    const s = state.squadre[0], p = base(s.postazione_id);
+    const nuovi = state.messaggi.filter((m) => !m.letto), letti = state.messaggi.filter((m) => m.letto).slice(-5).reverse();
+    html = `${okMsg ? `<p class="hint" role="status" style="background:#dcfce7;color:#166534">${ico('check')}${okMsg}</p>` : ''}
+      ${nuovi.map((m) => `<div class="card msgnew" role="alert"><div class="head"><span class="ico" style="--c:#f59e0b">${ico('msg')}</span>
+        <div class="t"><b>Messaggio dal COC</b><small>${ora(m.t)}${m.a ? '' : ' · a tutte le squadre'}</small></div></div>
+        <p class="testo">${esc(m.testo)}</p><div class="acts">${btn.act('letto', m.id, 'check', 'Ricevuto', 'btn big')}</div></div>`).join('')}
+      <div class="top-acts" title="Squadra, postazione e contatti del COC da salvare o stampare: serve anche senza rete">${btn.act('scheda', s.id, 'stampa', 'Scheda PDF (offline)')}</div>
+      <div class="card quick">${dot(s)}<div class="t"><small>Stato della squadra</small><b>${esc(stato(s)[0])}</b></div>${btn.act('q-stato', s.id, '', 'Cambia stato', '')}</div>
+      <h3 class="sect">La tua postazione assegnata</h3>${postazioneHero(p)}
+      <h3 class="sect">Dove siete adesso</h3>
+      <div class="card quick">${ico('pin')}<div class="t"><small>Posizione attuale (la vede il COC)</small><b>${s.posizione ? esc(s.posizione) : '<span class="muted">non indicata</span>'}</b></div>
+        <button type="button" data-act="ef" data-id="${s.id}" data-k="posizione">${ico('modifica')}${s.posizione ? 'Cambia' : 'Indica'}</button></div>
+      ${p && s.posizione !== 'In postazione' ? `<div class="acts" style="margin:-4px 0 12px">${btn.act('pos-qui', s.id, 'check', 'Siamo in postazione', 'light small')}</div>` : ''}
+      ${gpsCard(s)}
+      <h3 class="sect">Chiedi al COC</h3>${richiesteSquadra()}
+      <h3 class="sect">Contatti COC</h3>${cocCards(false)}
+      <h3 class="sect">La tua squadra</h3>${squadraCard(s)}
+      ${letti.length ? `<h3 class="sect">Messaggi ricevuti</h3><div class="card">${letti.map((m) => `<div class="voce riga"><time>${ora(m.t)}</time><div>${esc(m.testo)}</div></div>`).join('')}</div>` : ''}
+`;
+    okMsg = null;
+  }
+  $('content').innerHTML = html;
+  $('content').scrollTop = y;
+}
+
+function postazioneHero(p) {
+  if (!p) return `<div class="card"><div class="head"><div class="t"><b>Nessuna postazione assegnata</b>
+    <small>Attendi indicazioni o chiama la sala operativa</small></div></div>
+    <div class="acts">${btn.act('q-post', state.squadre[0].id, 'pin', 'Scegli la postazione')}</div></div>`;
+  const altre = inBase(p.id).filter((x) => x.id !== state.squadre[0].id);
+  return `<div class="card base hero" style="--c:${esc(p.colore)}">
+    <div class="head"><span class="ico">${p.coc ? PC_SVG : ico(p.icona)}</span><div class="t"><b>${esc(p.nome)}</b>${p.coc ? '<small>Sede COC</small>' : ''}</div></div>
+    ${p.note ? `<p class="note">${esc(p.note)}</p>` : ''}
+    <div class="acts">${btn.maps(p, 'big')}</div>
+    <div class="acts" style="margin-top:6px">${btn.act('go', p.id, 'centra', 'Centra sulla mappa')}${btn.act('qr-base', p.id, 'qr', 'QR posizione')}${btn.act('q-post', state.squadre[0].id, 'pin', 'Cambia postazione')}</div>
+    ${altre.length ? `<p class="muted" style="margin:12px 0 0">Con voi: ${altre.map((x) => `${dot(x)} ${esc(x.nome)}`).join(' &nbsp; ')}</p>` : ''}</div>`;
+}
+
+// modifica di un singolo campo: matita accanto al dato, si apre un piccolo pannello
+const CAMPI = {
+  coc: { sede_nome: 'Nome della sede', sede_indirizzo: 'Indirizzo della sede', capo_nome: 'Nome del responsabile', capo_ruolo: 'Ruolo del responsabile',
+    capo_telefono: 'Telefono del responsabile', capo_email: 'Email del responsabile', gestore: 'Referente sala operativa',
+    telefono: 'Telefono sala operativa', radio: 'Radio / canale', note: 'Note per le squadre', contatti: 'Numeri utili' },
+  sq: { nome: 'Nome squadra', provenienza: 'Provenienza / ente', capo: 'Caposquadra', telefono: 'Telefono del caposquadra',
+    posizione: 'Posizione attuale della squadra', membri: 'Persone', mezzi: 'Mezzi', attrezzi: 'Attrezzi' },
+};
+const LISTE = ['membri', 'mezzi', 'attrezzi'];
+const etichetta = (id, k) => CAMPI[id === 'coc' ? 'coc' : 'sq'][k];
+const valore = (id, k) => (id === 'coc' ? state.coc : squadra(id))[k];
+const pathOf = (id) => id === 'coc' ? 'coc' : state.ruolo === 'coc' ? 'squadre/' + id : 'mia-squadra';
+const pen = (id, k) => `<button type="button" class="pen" data-act="ef" data-id="${id}" data-k="${k}" title="Modifica" aria-label="Modifica ${etichetta(id, k)}">${ico('modifica')}</button>`;
+const riga = (id, k, label, val) => `<dt>${label}</dt><dd class="f"><span>${val}</span>${pen(id, k)}</dd>`;
+const comeTesto = (k, v) => k === 'contatti' ? v.map((c) => (c.nome ? c.nome + ': ' : '') + c.telefono).join('\n')
+  : Array.isArray(v) ? v.join('\n') : String(v ?? '');
+const daTesto = (k, t) => k === 'contatti' ? lines(t).map((l) => {
+    const i = l.lastIndexOf(':');
+    return i < 0 ? { nome: '', telefono: l } : { nome: l.slice(0, i).trim(), telefono: l.slice(i + 1).trim() };
+  }) : LISTE.includes(k) ? lines(t) : String(t).trim();
+
+function openField(id, k) {
+  const area = k === 'note' || k === 'contatti' || LISTE.includes(k);
+  const type = { telefono: 'tel', capo_telefono: 'tel', capo_email: 'email' }[k] || 'text';
+  const aiuto = k === 'contatti' ? 'Uno per riga, nella forma «Nome: numero».' : LISTE.includes(k) ? 'Uno per riga.' : '';
+  const v = esc(comeTesto(k, valore(id, k)));
+  sheet = { edit: k, sid: id };
+  const esempio = { membri: 'es.\nMario Rossi\nGiulia Bianchi', mezzi: 'es.\nPick-up 4x4\nCarrello torre faro', attrezzi: 'es.\nMotopompa\nGeneratore',
+    contatti: 'es.\nPolizia locale: 0423 000000', note: 'es. Parcheggiate sul retro, ingresso dal cancello verde' }[k] || '';
+  // tastiera giusta: maiuscole per i nomi, niente suggerimenti di dati personali del browser, "Fatto" per confermare
+  const cap = ['nome', 'capo', 'capo_nome', 'gestore', 'membri', 'sede_nome', 'provenienza'].includes(k) ? 'words' : 'sentences';
+  const attr = `name="v" aria-labelledby="sheetTitle" autocomplete="off" autocapitalize="${type === 'text' || area ? cap : 'off'}" placeholder="${esc(esempio)}"`;
+  const righe = Math.min(10, Math.max(4, v.split('\n').length + 1));
+  sheetForm('field', etichetta(id, k), `${id === 'coc' ? 'Dati del COC' : 'Squadra ' + esc(squadra(id).nome)}${aiuto ? ' · ' + aiuto : ''}`,
+    area ? `<textarea ${attr} rows="${righe}" enterkeyhint="enter">${v}</textarea>`
+      : `<div class="campo-x"><input ${attr} type="${type}" value="${v}" enterkeyhint="done" ${k === 'nome' ? 'required' : ''}><button type="button" class="svuota" data-svuota aria-label="Svuota il campo" title="Svuota">×</button></div>`, 'Salva');
+  const el = $('sheet').querySelector('[name=v]');
+  if (area) el.setSelectionRange(el.value.length, el.value.length); else el.select();
+}
+
+// pannello con un piccolo modulo (modifica di un campo, messaggio, richiesta)
+// messaggi frequenti del COC: un tocco li mette nel testo, che si può ancora modificare
+const MSG_PRONTI = ['Rientrate alla sede COC', 'Restate in postazione', 'Chiamate la sala operativa', 'Aggiornate la vostra posizione', 'Fine turno: potete rientrare'];
+function sheetForm(kind, title, sub, inner, ok) {
+  $('sheet').innerHTML = `<form class="sheet-box" data-form="${kind}"><div class="wz-top"><b id="sheetTitle" style="flex:1;font-size:1.1rem">${title}</b>
+    <button type="button" class="light small" data-s="close">Chiudi</button></div>
+    <p class="muted" style="margin:4px 0 12px">${sub}</p>${inner}
+    <div class="formacts"><button>${ico('check')}${ok}</button><button type="button" class="light" data-s="close">Annulla</button>${inner.includes('<textarea') ? `<span class="kbd-hint">Ctrl+Invio: ${ok}</span>` : ''}</div>
+    <p class="err" data-msg role="alert"></p></form>`;
+  $('sheet').classList.add('on');
+  $('sheet').querySelector('textarea, input')?.focus();
+}
+
+// elenco leggibile delle differenze, per la conferma prima di salvare
+const CAMPI_SQ = { stato: 'Stato', postazione_id: 'Postazione', posizione: 'Posizione attuale', nome: 'Nome', provenienza: 'Provenienza', capo: 'Caposquadra',
+  telefono: 'Telefono', membri: 'Persone', mezzi: 'Mezzi', attrezzi: 'Attrezzi' };
+function sqDiff(old, d) {
+  const norm = (v) => Array.isArray(v) ? v.join('\n') : String(v ?? '');
+  const show = (k, v) => k === 'stato' ? stato({ stato: v })[0] : k === 'postazione_id' ? (base(v)?.nome || 'nessuna')
+    : (Array.isArray(v) ? v.join(', ') : v) || '—';
+  return Object.keys(CAMPI_SQ).filter((k) => k in d && norm(old[k]) !== norm(d[k]))
+    .map((k) => `• ${CAMPI_SQ[k]}: ${show(k, old[k])} → ${show(k, d[k])}`);
+}
+
+function viewBasi() {
+  const senza = state.squadre.filter((s) => !s.postazione_id);
+  return `${addingBase
+      ? `<p class="hint" role="status">${ico('pin')}Clicca sulla mappa nel punto della nuova postazione ${btn.act('cancel-add', '', '', 'Annulla')}</p>`
+      : `<div class="top-acts">${btn.act('add-base', '', 'piu', 'Aggiungi postazione', '')}</div>`}
+    ${postazioni().map((p) => baseCard(p, true)).join('')}
+    <div class="card${senza.length ? '' : ' vuota-m'}"><div class="head"><div class="t"><b>Senza postazione</b><small>${senza.length ? plur(senza.length, 'squadra', 'squadre') + ' da assegnare' : 'tutte le squadre hanno una postazione'}</small></div></div>
+    <div class="zone" data-zone="">${senza.map(chip).join('')}</div></div>`;
+}
+
+function chip(s) {
+  return `<div class="chip" role="button" tabindex="0" draggable="true" data-drag="${s.id}" data-act="open-sq" data-id="${s.id}" title="${esc(stato(s)[0])} · apri la scheda">
+    <span class="n">${esc(s.nome)}</span>${silente(s) ? `<small style="color:#b45309" title="Nessuna notizia da ${fa(s.aggiornata).replace(' fa', '')}">${ico('orologio')}</small>` : ''}<small>${ico('persona')}${nMembri(s)}</small>
+    <button type="button" class="mini-btn" data-act="q-stato" data-id="${s.id}" title="${esc(stato(s)[0])} · cambia stato" aria-label="${esc(s.nome)}: ${esc(stato(s)[0])}, cambia stato"><span class="dot" style="background:${stato(s)[1]}"></span></button>
+    <button type="button" class="mini-btn" data-act="q-post" data-id="${s.id}" title="Cambia postazione" aria-label="Cambia postazione di ${esc(s.nome)}">${ico('pin')}</button>
+    ${s.telefono ? `<button type="button" class="mini-btn" data-act="tel" data-tel="${esc(JSON.stringify([[`${s.nome} · capo ${s.capo || ''}`.trim(), s.telefono]]))}" title="Chiama o scrivi al capo" aria-haspopup="menu" aria-label="Telefono di ${esc(s.nome)}">${ico('phone')}</button>` : ''}</div>`;
+}
+
+function baseCard(p, coc) {
+  if (editing === p.id) return baseForm(p);
+  const sq = inBase(p.id);
+  return `<div class="card base" style="--c:${esc(p.colore)}" data-card="${p.id}">
+    <div class="head">${p.coc ? pcBadge(40) : `<span class="ico">${ico(p.icona)}</span>`}
+      <div class="t"><b>${esc(p.nome)}</b><small>${p.coc ? 'Sede COC · ' : ''}${sq.length ? plur(sq.length, 'squadra', 'squadre') + ' · ' + plur(persone(sq), 'persona', 'persone') : 'nessuna squadra'}</small></div>
+      ${coc && !p.coc ? `<button type="button" class="pen" data-act="edit" data-id="${p.id}" title="Modifica postazione" aria-label="Modifica ${esc(p.nome)}">${ico('modifica')}</button>` : ''}</div>
+    ${p.note ? `<p class="muted" style="margin:8px 0 0">${esc(p.note)}</p>` : ''}
+    ${coc ? `<div class="zone" data-zone="${p.id}">${sq.map(chip).join('')}</div>` : ''}
+    <div class="acts">${btn.act('go', p.id, 'centra', 'Centra')}${btn.maps(p)}${btn.act('qr-base', p.id, 'qr', 'QR')}</div></div>`;
+}
+
+function baseForm(p) {
+  const custom = !COLORI.includes(p.colore);
+  return `<form class="card base editing" style="--c:${esc(p.colore)}" data-form="base" data-id="${p.id}">
+    <div class="head" style="margin-bottom:12px"><span class="ico">${ico(p.icona)}</span><div class="t"><b>${esc(p.nome)}</b></div><span class="tag">IN MODIFICA</span></div>
+    <label>Nome<input name="nome" value="${esc(p.nome)}" required></label>
+    <label>Note<input name="note" value="${esc(p.note)}" placeholder="es. ingresso da via Roma"></label>
+    <span class="lbl">Colore</span>
+    <div class="choice sw">${COLORI.map((c) => `<label title="${c}"><input type="radio" name="colore" value="${c}" ${c === p.colore ? 'checked' : ''}><span class="opt" style="background:${c}"></span></label>`).join('')}
+      <label title="Altro colore"><input type="radio" name="colore" value="custom" ${custom ? 'checked' : ''}><span class="opt" style="background:conic-gradient(#ef4444,#eab308,#22c55e,#06b6d4,#3b82f6,#a855f7,#ef4444)"></span></label>
+      <input type="color" name="colore_custom" value="${esc(p.colore)}" aria-label="Scegli un altro colore"></div>
+    <span class="lbl">Icona</span>
+    <div class="choice ic">${state.icone.map((i) => `<label title="${NOMI_ICONE[i] || i}"><input type="radio" name="icona" value="${i}" ${i === p.icona ? 'checked' : ''} aria-label="${NOMI_ICONE[i] || i}"><span class="opt">${ico(i)}</span></label>`).join('')}</div>
+    <div class="formacts"><button>${ico('check')}Salva</button>${btn.act('cancel', '', '', 'Annulla')}
+      <span class="right">${btn.act('del-base', p.id, 'elimina', 'Elimina postazione', 'danger')}</span></div>
+    <p class="err" data-msg role="alert"></p></form>`;
+}
+
+function viewSquadre() {
+  const ordinate = [...state.squadre].sort((a, b) => a.nome.localeCompare(b.nome));
+  const ok = lastCreated && squadra(lastCreated.id);
+  const elenco = ordinate.filter((s) => !filtro || (filtro === 'silenti' ? silente(s) : (s.stato || 'disponibile') === filtro));
+  return `<div class="top-acts">${btn.act('wizard-new', '', 'piu', 'Nuova squadra', '')}${btn.act('msg', '', 'msg', 'Messaggio a tutte')}</div>
+  ${riepilogo()}${ultimiMessaggi()}
+  ${ok ? `<div class="hint" role="status" style="background:#dcfce7;color:#166534">${ico('check')}<span>Creata <b>${esc(lastCreated.nome)}</b> · <span class="code">${esc(lastCreated.codice)}</span></span>${btn.act('qr-inv', lastCreated.id, 'qr', 'QR invito')}</div>` : ''}
+  ${elenco.map(squadraCard).join('') || `<p class="muted">${filtro ? 'Nessuna squadra con questo filtro.' : 'Nessuna squadra.'}</p>`}`;
+}
+
+function riepilogo() {
+  const sq = state.squadre;
+  const inServ = state.presenze.filter((p) => !p.uscita).length, mezzi = sq.reduce((n, s) => n + s.mezzi.length, 0);
+  const zitte = sq.filter(silente).length;
+  return `<div class="card riep"><div class="stati">${Object.entries(STATI).map(([k, [l, c]]) => `<button type="button" class="st" data-act="filtro" data-id="${k}" aria-pressed="${filtro === k}"
+      title="Mostra solo: ${l}"><b style="color:${c}">${sq.filter((s) => (s.stato || 'disponibile') === k).length}</b>${l}</button>`).join('')}</div>
+    <div class="mini" style="align-items:center"><span><b>${persone(sq)}</b> ${persone(sq) === 1 ? 'persona' : 'persone'}</span><span><b>${inServ}</b> in servizio</span><span><b>${mezzi}</b> ${mezzi === 1 ? 'mezzo' : 'mezzi'}</span>
+      ${zitte ? `<button type="button" class="small warn" data-act="filtro" data-id="silenti" aria-pressed="${filtro === 'silenti'}">${ico('orologio')}${zitte} senza notizie da 30 min</button>` : ''}</div>
+    ${filtro ? `<div class="acts" style="margin-top:8px"><span class="muted">Filtro attivo</span>${btn.act('filtro', '', '', 'Mostra tutte', 'light small')}</div>` : ''}</div>`;
+}
+
+function ultimiMessaggi() {
+  const ult = state.messaggi.slice(-3).reverse();
+  if (!ult.length) return '';
+  return `<div class="card"><div class="head" style="margin-bottom:4px"><div class="t"><b>Ultimi messaggi inviati</b></div></div>${ult.map((m) => {
+    const a = m.a ? squadra(m.a) : null, n = Object.keys(m.letti).filter((sid) => squadra(sid)).length; // solo squadre ancora esistenti
+    const letto = m.a ? (m.letti[m.a] ? `<span class="stato-r ok">Ricevuto ${ora(m.letti[m.a])}</span>` : '<span class="stato-r">Non ancora letto</span>')
+      : `<span class="stato-r${n >= state.squadre.length ? ' ok' : ''}">Letto da ${n}/${state.squadre.length}</span>`;
+    return `<div class="voce"><time>${ora(m.t)}</time><div style="flex:1"><b>${m.a ? esc(a?.nome || 'squadra eliminata') : 'Tutte le squadre'}</b> ${letto}<br>${esc(m.testo)}</div></div>`;
+  }).join('')}</div>`;
+}
+
+// ---------- richieste delle squadre ----------
+const RICH = { rinforzi: ['Servono rinforzi', 'persona'], materiale: ['Serve materiale', 'attrezzi'], sanitario: ['Serve un sanitario', 'sanitario'],
+  rientro: ['Rientriamo', 'casa'], altro: ['Altro messaggio', 'msg'] };
+
+function richiesteAperte() { // banner rosso in cima a ogni scheda del COC
+  const ap = state.richieste.filter((r) => !r.gestita);
+  return ap.map((r) => `<div class="card alert" role="alert"><div class="head"><span class="ico" style="--c:#dc2626">${ico('campana')}</span>
+    <div class="t"><b>${esc(squadra(r.sid)?.nome || r.squadra)}: ${RICH[r.tipo][0]}</b><small>${ora(r.t)} · ${fa(r.t)}</small></div></div>
+    ${r.testo ? `<p style="margin:8px 0 0">${esc(r.testo)}</p>` : ''}
+    <div class="acts">${btn.act('gestita', r.id, 'check', 'Presa in carico', '')}${squadra(r.sid) ? btn.tel(squadra(r.sid).telefono, 'Chiama capo', 'light') + btn.act('open-sq', r.sid, '', 'Scheda') : ''}</div></div>`).join('');
+}
+
+function richiesteSquadra() {
+  const mie = state.richieste.slice(-5).reverse();
+  return `<div class="card"><div class="richgrid">${Object.entries(RICH).map(([k, [l, i]]) => `<button type="button" data-act="rich" data-id="${k}">${ico(i)}${l}</button>`).join('')}</div>
+    ${mie.length ? `<div style="margin-top:10px">${mie.map((r) => `<div class="voce riga"><time>${ora(r.t)}</time><div style="flex:1">${RICH[r.tipo][0]}${r.testo ? ' — ' + esc(r.testo) : ''}</div>
+      ${r.gestita ? `<span class="stato-r ok">Presa in carico ${ora(r.gestita)}</span>` : '<span class="stato-r">In attesa</span>'}</div>`).join('')}</div>` : ''}</div>`;
+}
+
+// ---------- posizione GPS della squadra ----------
+function gpsCard(s) {
+  const g = s.gps;
+  if (gpsWatch === null) return `<div class="card"><p class="muted" style="margin:0">Se la condividi, il COC vede sulla mappa dove siete, aggiornato di continuo. Mentre condividi lo schermo resta acceso: tieni questa pagina aperta in primo piano.</p>
+    <div class="acts">${btn.act('gps-on', '', 'gps', 'Condividi la posizione', '')}</div></div>`;
+  return `<div class="card"><div class="head"><span class="ico" style="--c:#16a34a">${ico('gps')}</span><div class="t"><b>Posizione condivisa</b>
+    <small>${g ? `inviata ${fa(g.t)}${g.acc ? ' · ±' + g.acc + ' m' : ''}` : 'in attesa del GPS…'}${wakeLock ? ' · schermo sempre acceso' : ''}</small></div></div>
+    <div class="acts">${btn.act('gps-off', '', '', 'Smetti di condividere')}</div></div>`;
+}
+async function gpsSend(pos) {
+  gpsLast = Date.now(); gpsInviata = pos;
+  const { latitude: lat, longitude: lon, accuracy: acc } = pos.coords;
+  try { await api('POST', 'posizione', { lat, lon, acc }); } catch { /* riprova al prossimo giro */ }
+}
+function gpsStart() {
+  if (!navigator.geolocation) return alert('Questo telefono non permette di leggere la posizione.');
+  if (!isSecureContext) return alert(`La posizione si può condividere solo dalla versione sicura della pagina: apri https://${location.hostname}:${HTTPS_PORT} e accedi di nuovo con il QR.`);
+  localStorage.setItem('squadre-gps', '1');
+  gpsWatch = navigator.geolocation.watchPosition((pos) => { gpsPos = pos; if (Date.now() - gpsLast > GPS_MOVIMENTO) gpsSend(pos); },
+    (err) => { // segnale perso un attimo: si continua; solo il permesso negato ferma la condivisione
+      if (err.code === err.PERMISSION_DENIED) { gpsStop(true); render(); alert('Il telefono non dà il permesso di leggere la posizione: abilitalo nelle impostazioni del browser.'); }
+    }, { enableHighAccuracy: true, maximumAge: 5000 });
+  schermoAcceso(true);
+  render();
+}
+function gpsStop(cancella) {
+  const attivo = gpsWatch !== null;
+  if (attivo) navigator.geolocation.clearWatch(gpsWatch);
+  gpsWatch = null; gpsPos = null; localStorage.removeItem('squadre-gps'); schermoAcceso(false);
+  if (attivo && cancella && token) api('DELETE', 'posizione').catch(() => {});
+}
+
+// ---------- presenze: inizio e fine servizio di ogni persona ----------
+function presenzeBox(s) {
+  if (!s.membri.length) return '';
+  const pr = state.presenze.filter((p) => p.sid === s.id);
+  const aperta = (n) => pr.find((p) => p.nome === n && !p.uscita);
+  const tot = (n) => pr.filter((p) => p.nome === n).reduce((t, p) => t + ((p.uscita || adesso()) - p.entrata), 0);
+  const b = (n, az, label, cls = 'small') => `<button type="button" class="${cls}" data-act="pres" data-id="${s.id}" data-nome="${esc(n)}" data-az="${az}">${label}</button>`;
+  const dentro = s.membri.filter(aperta).length;
+  return `<div style="margin-top:12px"><div class="head"><div class="t"><b style="font-size:.9rem">Presenze</b><small>${dentro} su ${s.membri.length} in servizio</small></div>
+      ${dentro < s.membri.length ? b('*', 'entra', 'Tutti in servizio', 'light small') : ''}${dentro ? b('*', 'esce', 'Fine per tutti', 'light small') : ''}</div>
+    <ul class="plist">${s.membri.map((n) => {
+      const a = aperta(n), t = tot(n);
+      return `<li><span class="dot" style="background:${a ? '#16a34a' : '#cbd5e1'}"></span><span class="n">${esc(n)}<small>${a ? 'in servizio dalle ' + ora(a.entrata) : 'non in servizio'}${t ? ' · totale ' + durata(t) : ''}</small></span>
+        ${a ? b(n, 'esce', 'Fine servizio', 'light small') : b(n, 'entra', 'Inizio servizio')}</li>`;
+    }).join('')}</ul></div>`;
+}
+
+// ---------- diario degli eventi ----------
+function viewDiario() {
+  const voci = state.diario.filter((d) => !diarioSq || d.sid === diarioSq).slice(-300).reverse();
+  const giorno = (t) => {
+    const d = new Date(t * 1000), g = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 864e5);
+    return g === 0 ? 'Oggi' : g === 1 ? 'Ieri' : d.toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' });
+  };
+  let ultimo = '';
+  const righe = voci.map((d) => {
+    const g = giorno(d.t), sep = g !== ultimo ? `<h3 class="giorno">${g}</h3>` : '';
+    ultimo = g;
+    const nome = d.sid && squadra(d.sid) ? `<button type="button" class="vnome" data-act="open-sq" data-id="${d.sid}" title="Apri la scheda della squadra">${esc(d.squadra)}</button>` : `<b>${esc(d.squadra || 'COC')}</b>`;
+    return `${sep}<div class="voce${d.chi === 'coc' ? '' : ' dasq'}"><div class="vh">${nome}<span class="chi${d.chi === 'coc' ? '' : ' dasq'}">${d.chi === 'coc' ? 'dal COC' : 'dalla squadra'}</span><time>${new Date(d.t * 1000).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}</time></div>${esc(d.testo)}</div>`;
+  }).join('');
+  return `<div class="diario-top"><select data-diario aria-label="Mostra le voci di"><option value="">Tutte le squadre</option>${state.squadre.map((s) => `<option value="${s.id}" ${s.id === diarioSq ? 'selected' : ''}>${esc(s.nome)}</option>`).join('')}</select>${btn.act('report', '', 'stampa', 'Report PDF', '')}</div>
+    <div class="card">${righe || '<p class="muted" style="margin:0">Ancora nessun evento. Qui compare in automatico ogni cambio di stato, postazione, dati, messaggi, richieste e presenze.</p>'}</div>
+    <div class="card fine-evento"><div class="t"><b>Fine dell'evento</b><small>Azzera diario, messaggi, richieste e presenze. Prima ne salva una copia; squadre e postazioni restano.</small></div>
+      ${btn.act('concludi', '', 'check', 'Concludi evento', 'danger')}</div>`;
+}
+
+// ---------- stampa / PDF (report di fine evento e scheda squadra) ----------
+const PRINT_CSS = `@page { margin: 14mm; } body { font: 10.5pt/1.4 Arial, sans-serif; color: #1e293b; margin: 0; }
+  .bar { border-bottom: 3px solid #8d021f; padding-bottom: 6px; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: flex-end; }
+  .bar b { color: #8d021f; font-size: 11pt; } h1 { font-size: 18pt; margin: 0 0 2px; } h1 + .muted { margin-top: 0; } h2 { font-size: 12.5pt; color: #8d021f; margin: 18px 0 6px; break-after: avoid; }
+  table { width: 100%; border-collapse: collapse; margin-bottom: 6px; } th, td { border: 1px solid #cbd5e1; padding: 4px 6px; text-align: left; vertical-align: top; }
+  th { background: #f1f5f9; font-size: 9pt; } tr { break-inside: avoid; } .muted { color: #64748b; } .grid { display: flex; gap: 16px; align-items: flex-start; }
+  .grid > div { flex: 1; } .qr { text-align: center; font-size: 8.5pt; color: #64748b; flex: none !important; } .big { font-size: 13pt; font-weight: bold; }
+  .code { font: bold 15pt monospace; letter-spacing: 4px; } .box { border: 2px solid #8d021f; border-radius: 8px; padding: 8px 10px; margin: 8px 0; }
+  .sez { break-inside: avoid; } .compatta { font-size: 9.5pt; line-height: 1.3; } .compatta h1 { font-size: 15pt; } .compatta h2 { margin: 9px 0 4px; font-size: 11.5pt; }
+  .compatta td, .compatta th { padding: 2px 5px; } .compatta .box { margin: 6px 0; padding: 6px 9px; }
+  .cartello { text-align: center; } .cartello .etich { font-size: 13pt; margin-top: 10px; } .cartello h1 { font-size: 28pt; margin: 4px 0 0; line-height: 1.15; }
+  .qrg { margin: 22px 0 16px; } .cta { display: inline-block; background: #8d021f; color: #fff; font-weight: bold; font-size: 13pt; border-radius: 10px; padding: 10px 18px; max-width: 520px;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact; } .det { font-size: 12.5pt; line-height: 1.5; margin: 16px 0 10px; } .url { font-size: 7.5pt; word-break: break-all; }
+  thead { display: table-header-group; } .h { white-space: nowrap; } td:has(> .h:only-child) { width: 1%; } th { white-space: nowrap; } .dasq { color: #1d4ed8; } td.giorno { background: #f8fafc; font-weight: bold; color: #8d021f; }
+  .kpi { display: flex; gap: 8px; margin: 4px 0 8px; } .kpi div { flex: 1; border: 1px solid #cbd5e1; border-radius: 6px; padding: 5px 8px; font-size: 9pt; color: #64748b; }
+  .kpi b { display: block; font-size: 15pt; color: #1e293b; } .etich { font-size: 9pt; color: #8d021f; font-weight: bold; text-transform: uppercase; letter-spacing: .5px; }
+  a.tel { color: inherit; text-decoration: none; } .azioni, .apri { display: none; }
+  @media screen { body { max-width: 820px; margin: 0 auto; padding: 14px; overflow-wrap: break-word; }
+    .azioni { display: flex; gap: 8px; position: sticky; top: 0; background: #fff; padding: 8px 0; margin: -8px 0 6px; z-index: 1; }
+    .azioni button { flex: 1; font: bold 15px Arial, sans-serif; padding: 12px; border-radius: 10px; border: 2px solid #8d021f; background: #fff; color: #8d021f; }
+    .apri { display: inline-block; margin: 0 0 12px; padding: 12px 22px; border-radius: 10px; background: #8d021f; color: #fff; font: bold 16px Arial, sans-serif; text-decoration: none; }
+    .azioni button:first-child { background: #8d021f; color: #fff; } a.tel { color: #8d021f; text-decoration: underline; } }
+  @media screen and (min-width: 601px) { html { background: #e2e8f0; } body { max-width: 182mm; margin: 0 auto 24px; padding: 0 14mm 14mm; background: #fff; box-shadow: 0 2px 12px rgba(15,23,42,.15); }
+    .azioni { justify-content: flex-end; margin: 0 -14mm 8mm; padding: 10px 14mm; background: #f8fafc; border-bottom: 1px solid #e2e8f0; }
+    .azioni button { flex: none; padding: 8px 16px; font-size: 14px; cursor: pointer; } .bar { margin-top: 0; }
+    .qrg { margin: 14px 0 12px; } .qrg svg { width: min(460px, 36vh) !important; height: auto !important; } .cartello h1 { font-size: 26pt; }
+    .cartello .det { margin: 12px 0 8px; } .cartello .apri { background: #fff; color: #8d021f; border: 2px solid #8d021f; padding: 7px 16px; font-size: 14px; } }
+  @media screen and (hover: hover) { a.tel { color: inherit; text-decoration: none; } }
+  @media screen and (max-width: 600px) { body { font-size: 15px; padding: 10px; } .bar { flex-direction: column; align-items: flex-start; gap: 2px; }
+    .compatta { font-size: 15px; line-height: 1.4; } .compatta h1 { font-size: 24px; } .compatta h2 { font-size: 18px; margin: 16px 0 6px; } .compatta td, .compatta th { padding: 6px; }
+    .grid { flex-direction: column; gap: 6px; } .grid > .qr { align-self: center; } .qr svg { width: 160px !important; height: 160px !important; }
+    .kpi { flex-wrap: wrap; gap: 6px; } .kpi div { flex: 1 1 28%; box-sizing: border-box; padding: 5px 7px; font-size: 12px; } .kpi b { font-size: 19px; }
+    table.larga thead { display: none; } table.larga, table.larga tbody, table.larga tr, table.larga td { display: block; }
+    table.larga tr { border: 1px solid #cbd5e1; border-radius: 8px; padding: 6px 10px; margin-bottom: 8px; } table.larga td { border: 0; padding: 2px 0; }
+    table.larga td + td::before { content: attr(data-l) ': '; color: #64748b; } table.larga td:first-child { font-size: 16px; }
+    h1 { font-size: 24px; } h2 { font-size: 18px; margin: 20px 0 8px; } td, th { padding: 6px; } td.h { white-space: normal; } .qrg { margin: 14px 0 6px; } .qrg svg { width: min(72vw, 280px) !important; height: auto !important; } .cartello h1 { font-size: 26px; }
+    .cartello .cta { display: none; } .cartello .det { font-size: 16px; margin: 6px 0 14px; } .cartello .apri { display: block; } .url { display: none; } }`;
+const qrSvg = (text, px) => { const q = qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag({ cellSize: 4, margin: 1, scalable: true }).replace('<svg ', `<svg style="width:${px}px;height:${px}px" `); };
+const tab_ = (heads, rows) => rows.length ? `<table${heads.length > 4 ? ' class="larga"' : ''}>${heads.some(Boolean) ? `<thead><tr>${heads.map((h) => `<th>${h}</th>`).join('')}</tr></thead>` : ''}${rows.map((r) => `<tr>${r.map((c, i) => `<td data-l="${heads[i]}">${c}</td>`).join('')}</tr>`).join('')}</table>` : '<p class="muted">Nessun dato.</p>';
+const lst = (a) => a.length ? a.map(esc).join(', ') : '—';
+const telA = (n) => n ? `<a class="tel" href="tel:${esc(String(n).replace(/[^\d+]/g, ''))}">${esc(n)}</a>` : '—';
+
+function stampa(titolo, corpo) {
+  const w = window.open('', '_blank');
+  if (!w) return alert('Il browser ha bloccato la nuova finestra: consenti i popup per questa pagina e riprova.');
+  w.document.write(`<!DOCTYPE html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(titolo)}</title><style>${PRINT_CSS}</style></head><body>
+    <div class="azioni"><button type="button" onclick="window.print()">Stampa o salva PDF</button><button type="button" onclick="window.close()">Chiudi</button></div>
+    <div class="bar"><b>CastelSafe · Protezione Civile Castelfranco Veneto</b><span class="muted">Stampato il ${oraPiena(adesso())}</span></div>${corpo}
+    <script>onload = () => setTimeout(() => print(), 300);<\/script></body></html>`);
+  w.document.close();
+}
+
+async function report() {
+  const diario = await api('GET', 'diario'), sq = [...state.squadre].sort((a, b) => a.nome.localeCompare(b.nome));
+  const nomeSq = (id) => esc(squadra(id)?.nome || '—'), pr = [...state.presenze].sort((a, b) => a.entrata - b.entrata);
+  const ore = pr.reduce((t, p) => t + ((p.uscita || adesso()) - p.entrata), 0);
+  const inizio = diario[0]?.t || adesso(), d0 = new Date(inizio * 1000);
+  const dGiorno = (t) => new Date(t * 1000).toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const hm = (t) => { const d = new Date(t * 1000);
+    return `<span class="h">${d.toDateString() === d0.toDateString() ? '' : d.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' }) + ' '}${d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}</span>`; };
+  let gg = '';
+  const righeDiario = diario.map((d) => { const g = dGiorno(d.t), sep = g !== gg ? `<tr><td colspan="3" class="giorno">${g}</td></tr>` : ''; gg = g;
+    return `${sep}<tr><td>${hm(d.t)}</td><td class="h"><b>${esc(d.squadra || 'COC')}</b>${d.chi === 'coc' ? (d.squadra ? ' <span class="muted">· dal COC</span>' : '') : ' <span class="dasq">· dalla squadra</span>'}</td><td>${esc(d.testo)}</td></tr>`; }).join('');
+  stampa('Report evento ' + d0.toLocaleDateString('it-IT').replace(/\//g, '-'), `<div class="etich">Report di fine evento</div><h1>${dGiorno(inizio).replace(/^./, (c) => c.toUpperCase())}</h1>
+    <p class="muted">Dalle ${new Date(inizio * 1000).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })} a ${oraPiena(adesso())} · durata ${durata(adesso() - inizio)}</p>
+    <h2>Riepilogo</h2><div class="kpi"><div>Squadre<b>${sq.length}</b></div><div>Persone<b>${persone(sq)}</b></div><div>Mezzi<b>${sq.reduce((n, s) => n + s.mezzi.length, 0)}</b></div>
+      <div>Ore di servizio<b>${durata(ore)}</b></div><div>Richieste<b>${state.richieste.length}</b></div></div>
+    <p>Stato delle squadre adesso: ${Object.entries(STATI).map(([k, [l]]) => [l, sq.filter((s) => (s.stato || 'disponibile') === k).length]).filter(([, n]) => n).map(([l, n]) => `${l} <b>${n}</b>`).join(' · ') || '—'}</p>
+    <h2>Squadre</h2>${tab_(['Squadra', 'Stato', 'Postazione', 'Caposquadra', 'Persone', 'Mezzi', 'Attrezzi'], sq.map((s) => [
+      `<b>${esc(s.nome)}</b>${s.provenienza ? '<br>' + esc(s.provenienza) : ''}`, stato(s)[0], esc(base(s.postazione_id)?.nome || '—'),
+      `${esc(s.capo || '—')}${s.telefono ? '<br>' + esc(s.telefono) : ''}`, `${s.membri.length}: ${lst(s.membri)}`, lst(s.mezzi), lst(s.attrezzi)]))}
+    <h2>Presenze e ore di servizio</h2>${tab_(['Persona', 'Squadra', 'Inizio', 'Fine', 'Durata'], pr.map((p) => [esc(p.nome), nomeSq(p.sid), hm(p.entrata),
+      p.uscita ? hm(p.uscita) : '<i>in servizio</i>', durata((p.uscita || adesso()) - p.entrata)]))}
+    <h2>Richieste delle squadre</h2>${tab_(['Ora', 'Squadra', 'Richiesta', 'Presa in carico'], state.richieste.map((r) => [hm(r.t), esc(r.squadra),
+      RICH[r.tipo][0] + (r.testo ? ': ' + esc(r.testo) : ''), r.gestita ? hm(r.gestita) : '<b>no</b>']))}
+    <h2>Messaggi del COC</h2>${tab_(['Ora', 'A', 'Messaggio', 'Letto'], state.messaggi.map((m) => [hm(m.t), m.a ? nomeSq(m.a) : 'Tutte',
+      esc(m.testo), m.a ? (m.letti[m.a] ? hm(m.letti[m.a]) : 'no') : `<span class="h">da ${plur(Object.keys(m.letti).length, 'squadra', 'squadre')}</span>`]))}
+    <h2>Diario degli eventi</h2>${righeDiario ? `<table><thead><tr><th>Ora</th><th>Chi</th><th>Evento</th></tr></thead>${righeDiario}</table>` : '<p class="muted">Nessun dato.</p>'}`);
+}
+
+// un QR da appendere: titolo, QR grande, testo sotto (già escapato) e il link per chi non ha la fotocamera
+// cartello A4 da appendere: etichetta, nome, QR grande, invito a inquadrarlo, dettagli (già escapati) e link per chi non ha la fotocamera
+const stampaQr = (etichetta, titolo, testo, sotto = '') => stampa(etichetta + ' ' + titolo, `<div class="cartello"><div class="etich">${esc(etichetta)}</div><h1>${esc(titolo)}</h1>
+  <div class="qrg">${qrSvg(testo, 460)}</div><div class="cta">Inquadra il QR con la fotocamera del telefono per avere le indicazioni stradali fin qui</div>
+  <p class="det">${sotto}</p><a class="apri" href="${esc(testo)}" target="_blank" rel="noopener">Apri la navigazione</a><p class="muted url">${esc(testo)}</p></div>`);
+
+function schedaSquadra(s) {
+  const p = base(s.postazione_id), c = state.coc;
+  stampa('Scheda squadra ' + s.nome, `<div class="compatta"><div class="etich">Scheda squadra</div><h1>${esc(s.nome)}</h1><p class="muted">${esc(s.provenienza || '')} · stato al momento della stampa: <b>${stato(s)[0]}</b></p>
+    <div class="box grid"><div><b>Accesso all'app</b><br>Codice squadra: <span class="code">${esc(s.codice)}</span><br>
+      <span class="muted">Inquadra il QR per entrare. Non lasciare questa scheda incustodita.</span></div><div class="qr">${qrSvg(inviteUrl(s), 90)}</div></div>
+    <div class="sez"><h2>Postazione</h2>${p ? `<div class="grid"><div><span class="big">${esc(p.nome)}</span><br>${p.note ? esc(p.note) + '<br>' : ''}
+      Coordinate: ${p.lat.toFixed(6)}, ${p.lon.toFixed(6)}</div><div class="qr">${qrSvg(gmaps(p), 110)}<br>Naviga</div></div>` : '<p>Nessuna postazione assegnata: chiedi alla sala operativa.</p>'}
+</div>
+    <div class="sez"><h2>Sala operativa COC</h2><div class="grid"><div><span class="big">Telefono: ${telA(c.telefono)}</span><br>
+      Radio: ${esc(c.radio || '—')}<br>Referente: ${esc(c.gestore || '—')}<br>
+      Responsabile COC: ${esc(c.capo_nome || '—')}${c.capo_ruolo ? ' (' + esc(c.capo_ruolo) + ')' : ''}${c.capo_telefono ? ' · ' + telA(c.capo_telefono) : ''}${c.capo_email ? ' · ' + esc(c.capo_email) : ''}<br>
+      Sede: ${esc(c.sede_nome)}${c.sede_indirizzo ? ', ' + esc(c.sede_indirizzo) : ''}</div>${p?.coc ? '' : `<div class="qr">${qrSvg(gmaps(sede()), 110)}<br>Sede COC</div>`}</div></div>
+    ${c.note ? `<div class="box"><b>Note per le squadre</b><br>${esc(c.note).replace(/\n/g, '<br>')}</div>` : ''}
+    <div class="sez"><h2>Numeri utili</h2>${tab_(['Chi', 'Numero'], [...c.contatti.map((k) => [esc(k.nome || 'Numero'), `<b>${telA(k.telefono)}</b>`]), ['Vigili del Fuoco', `<b>${telA('115')}</b>`], ['Emergenza sanitaria', `<b>${telA('118')}</b>`], ['Numero unico emergenze', `<b>${telA('112')}</b>`]])}</div>
+    <div class="sez"><h2>La squadra</h2>${tab_(['', ''], [['<b>Caposquadra</b>', `${esc(s.capo || '—')}${s.telefono ? ' · ' + telA(s.telefono) : ''}`], ['<b>Persone</b>', `${s.membri.length}: ${lst(s.membri)}`],
+      ['<b>Mezzi</b>', lst(s.mezzi)], ['<b>Attrezzi</b>', lst(s.attrezzi)]])}</div></div>`);
+}
+
+function baseOptions(sel, empty = '— senza postazione —') {
+  return `<option value="">${empty}</option>` + postazioni()
+    .map((p) => `<option value="${p.id}" ${p.id === sel ? 'selected' : ''}>${esc(p.nome)}</option>`).join('');
+}
+
+const vuoto = '<span class="muted">—</span>';
+const elenco = (list) => list.length ? list.map(esc).join(', ') : vuoto;
+
+function squadraCard(s) {
+  const coc = state.ruolo === 'coc', p = base(s.postazione_id), id = s.id;
+  const dove = p ? `<span style="color:${esc(p.colore)};vertical-align:-3px">${ico(p.icona)}</span> ${esc(p.nome)}` : '<span class="muted">nessuna</span>';
+  const head = `${dot(s)}<div class="t"><b>${esc(s.nome)}</b><small>${esc(stato(s)[0])} · ${p ? esc(p.nome) : 'senza postazione'}</small>
+      ${coc && s.posizione ? `<span class="posatt">${ico('pin')}${esc(s.posizione)}</span>` : ''}
+      ${coc ? `<span class="sub">${aggTxt(s)}${online(s)}<span class="code code-m" title="Codice d'accesso">${esc(s.codice)}</span></span>` : ''}</div>
+    `;
+  const body = `<dl>${riga(id, 'nome', 'Nome', esc(s.nome))}<dt>Postazione</dt><dd>${dove}</dd>
+      ${coc ? riga(id, 'posizione', 'Adesso', s.posizione ? `<b>${esc(s.posizione)}</b>` : vuoto) : ''}
+      ${riga(id, 'provenienza', 'Provenienza', esc(s.provenienza) || vuoto)}
+      ${riga(id, 'capo', 'Capo', esc(s.capo) || vuoto)}
+      ${riga(id, 'telefono', 'Telefono', esc(s.telefono) || vuoto)}
+      ${riga(id, 'membri', 'Persone', s.membri.length ? `<b>${s.membri.length}</b> · ${elenco(s.membri)}` : vuoto)}
+      ${riga(id, 'mezzi', 'Mezzi', elenco(s.mezzi))}${riga(id, 'attrezzi', 'Attrezzi', elenco(s.attrezzi))}
+      ${coc && s.gps ? `<dt>GPS</dt><dd class="f"><span>${fa(s.gps.t)}${s.gps.acc ? ' · ±' + s.gps.acc + ' m' : ''}</span>${btn.act('go-gps', id, 'centra', 'Mostra', 'light small')}</dd>` : ''}</dl>
+    ${presenzeBox(s)}
+    ${coc ? `<div class="acts">${btn.act('q-stato', id, '', `${dot(s)}Stato`)}${btn.act('q-post', id, 'pin', 'Postazione')}${btn.act('msg', id, 'msg', 'Messaggio')}</div>
+    <div class="acts" style="margin-top:6px">${p ? btn.maps(p) : ''}${btn.act('qr-inv', id, 'qr', 'Invito')}${btn.act('scheda', id, 'stampa', 'Scheda PDF')}
+      <span class="right">${btn.act('new-code', id, 'chiave', 'Nuovo codice', 'danger small')}${btn.act('del-sq', id, 'elimina', 'Elimina', 'danger small')}</span></div>`
+    : `<div class="acts">${btn.act('wizard', id, 'modifica', 'Rivedi tutto passo passo', 'light small')}</div>`}`;
+  // nel COC la scheda è chiusa (nome, stato, postazione) e si apre con un tocco
+  return coc ? `<details class="card sq" data-card="${id}" ${aperte.has(id) ? 'open' : ''}><summary class="head">${head}${btn.tels([[`${s.nome} · capo ${s.capo || ''}`.trim(), s.telefono]], '', 'round light')}<span class="chev">${ico('giu')}</span></summary>${body}</details>`
+    : `<div class="card" data-card="${id}"><div class="head">${head}</div>${body}</div>`;
+}
+
+function cocCards(editable) {
+  const c = state.coc;
+  const haCapo = c.capo_telefono || c.capo_email;
+  const r = (k, label, val) => editable ? riga('coc', k, label, val) : `<dt>${label}</dt><dd>${val}</dd>`;
+  const P = (k) => editable ? pen('coc', k) : '';
+  const sedeCard = `<div class="card base" style="--c:#ff6600">
+    <div class="head">${pcBadge(40)}<div class="t">${editable ? '<b>Sede COC</b>' : `<b>${esc(c.sede_nome) || 'Sede COC'}</b><small>${esc(c.sede_indirizzo) || 'Sede COC'}</small>`}</div></div>
+    ${editable ? `<dl>${r('sede_nome', 'Nome', esc(c.sede_nome) || vuoto)}${r('sede_indirizzo', 'Indirizzo', esc(c.sede_indirizzo) || vuoto)}</dl>` : ''}
+    ${addingSede ? `<p class="hint" role="status" style="margin:12px 0 0">${ico('pin')}Clicca sulla mappa nel nuovo punto ${btn.act('cancel-sede', '', '', 'Annulla')}</p>` : ''}
+    <div class="acts">${btn.act('go-sede', '', 'centra', 'Centra')}${editable ? '' : btn.maps(sede())}${btn.act('qr-sede', '', 'qr', 'QR')}
+${editable && !addingSede ? btn.act('move-sede', '', 'pin', 'Sposta') : ''}</div></div>`;
+  const capoCard = `<div class="card"><div class="head"><span class="ico" style="--c:#334155">${ico('persona')}</span>
+    <div class="t">${editable ? '<b>Responsabile COC</b>' : `<b>${esc(c.capo_nome) || '<span class="muted">Responsabile non indicato</span>'}</b><small>${esc(c.capo_ruolo) || 'Responsabile COC'}</small>`}</div></div>
+    ${editable ? `<dl>${r('capo_nome', 'Nome', esc(c.capo_nome) || vuoto)}${r('capo_ruolo', 'Ruolo', esc(c.capo_ruolo) || vuoto)}${r('capo_telefono', 'Telefono', esc(c.capo_telefono) || vuoto)}${r('capo_email', 'Email', esc(c.capo_email) || vuoto)}</dl>`
+      : haCapo ? `<dl>${c.capo_telefono ? r('', 'Telefono', esc(c.capo_telefono)) : ''}${c.capo_email ? r('', 'Email', esc(c.capo_email)) : ''}</dl>` : ''}
+    ${haCapo ? `<div class="acts">${btn.tel(c.capo_telefono)}${c.capo_email ? `<a class="btn light" href="mailto:${esc(c.capo_email)}">${ico('mail')}Email</a>` : ''}</div>` : ''}</div>`;
+  const salaCard = `<div class="card"><div class="head"><span class="ico" style="--c:#0e8a8a">${ico('radio')}</span>
+    <div class="t"><b>Sala operativa</b>${editable ? '' : `<small>${c.gestore ? 'Referente: ' + esc(c.gestore) : 'Referente non indicato'}</small>`}</div></div>
+    <dl>${editable ? r('gestore', 'Referente', esc(c.gestore) || vuoto) : ''}${r('telefono', 'Telefono', esc(c.telefono) || vuoto)}${r('radio', 'Radio', esc(c.radio) || vuoto)}</dl>
+    ${c.telefono && !editable ? `<div class="acts">${btn.tel(c.telefono, 'Chiama la sala operativa', 'big')}</div>` : ''}</div>`;
+  const numeriCard = c.contatti.length || editable ? `<div class="card"><div class="head" style="margin-bottom:4px"><div class="t"><b>Numeri utili</b></div>${P('contatti')}</div>
+    ${c.contatti.map((k) => `<div class="contact"><div class="t"><b>${esc(k.nome) || 'Numero'}</b><small>${esc(k.telefono)}</small></div>${btn.tel(k.telefono, '', 'round')}</div>`).join('') || '<p class="muted" style="margin:6px 0 0">Nessun numero.</p>'}</div>` : '';
+  const noteCard = c.note || editable ? `<div class="card"><div class="head"><div class="t"><b>Note per le squadre</b></div>${P('note')}</div>
+    <p style="margin:8px 0 0;white-space:pre-line;font-size:.9rem">${esc(c.note) || '<span class="muted">Nessuna nota.</span>'}</p></div>` : '';
+  return editable ? sedeCard + capoCard + salaCard + numeriCard + noteCard
+    : noteCard + salaCard + capoCard + numeriCard + (base(state.squadre[0]?.postazione_id)?.coc ? '' : sedeCard);
+}
+
+function viewCoc() {
+  return `<p class="hint">${ico('modifica')}Usa la matita accanto a un dato per cambiarlo.</p>${cocCards(true)}`;
+}
+
+// ---------- procedura guidata: la squadra aggiorna i suoi dati, il COC crea una squadra ----------
+// t = testo per la squadra, tc = testo per il COC (se diverso)
+const WZ = [
+  { k: 'nome', solo: 'nuova', t: 'Come si chiama la squadra?', h: 'Il nome e da dove arriva: ad esempio «Squadra Alfa» da «PC Treviso».' },
+  { k: 'stato', t: 'Come è la squadra adesso?', h: 'Tocca la risposta giusta.' },
+  { k: 'capo', t: 'Chi è il caposquadra?', h: 'Il COC userà questo numero per chiamarvi.', hc: 'Il numero servirà per chiamare la squadra.' },
+  { k: 'membri', t: "Chi c'è in squadra?", h: 'Scrivi nome e cognome e tocca «Aggiungi». Ripeti per ogni persona.' },
+  { k: 'mezzi', t: 'Quali mezzi avete?', tc: 'Quali mezzi ha?', h: 'Tocca un suggerimento oppure scrivilo. Se non ce ne sono, tocca «Avanti».' },
+  { k: 'attrezzi', t: 'Quali attrezzi avete?', tc: 'Quali attrezzi ha?', h: 'Tocca un suggerimento oppure scrivilo. Se non ce ne sono, tocca «Avanti».' },
+  { k: 'postazione_id', t: 'Dove siete?', tc: 'In quale postazione va?', h: 'Scegli la postazione in cui vi trovate adesso.', hc: 'Si può decidere anche più tardi.' },
+  { k: 'fine', t: 'Controlla e invia', h: 'Se è tutto giusto, tocca «Invia al COC».', tc: 'Controlla e crea', hc: 'Se è tutto giusto, tocca «Crea squadra».' },
+];
+const STATI_AIUTO = { disponibile: 'Pronti per un intervento', impegnata: 'Sta lavorando adesso',
+  trasferimento: 'Sta andando verso un posto', fuori: 'Non può intervenire' };
+const SUGG = {
+  mezzi: ['Pickup 4x4', 'Furgone', 'Autovettura', 'Camion', 'Carrello', 'Modulo antincendio'],
+  attrezzi: ['Motopompa', 'Generatore', 'Torre faro', 'Motosega', 'Sacchi di sabbia', 'Pale e badili', 'Radio portatile'],
+};
+const VUOTA = { nome: '', provenienza: '', posizione: '', stato: 'disponibile', capo: '', telefono: '', membri: [], mezzi: [], attrezzi: [], postazione_id: '' };
+
+function openWizard(mode) {
+  const s = mode === 'mia' ? state.squadre[0] : VUOTA;
+  wiz = { mode, step: 0, ret: false, steps: WZ.filter((x) => !x.solo || x.solo === mode), done: null,
+    d: { stato: s.stato || 'disponibile', capo: s.capo, telefono: s.telefono, membri: [...s.membri],
+      mezzi: [...s.mezzi], attrezzi: [...s.attrezzi], postazione_id: s.postazione_id || '' } };
+  if (mode === 'nuova') Object.assign(wiz.d, { nome: '', provenienza: '' });
+  $('wizard').classList.add('on');
+  renderWizard();
+}
+function closeWizard() { wiz = null; $('wizard').classList.remove('on'); $('wizard').innerHTML = ''; }
+const wzOrig = () => (wiz.mode === 'mia' ? state.squadre[0] : VUOTA);
+
+function wzList(k) {
+  const items = wiz.d[k];
+  const sug = (k === 'membri' ? [wiz.d.capo].filter(Boolean) : SUGG[k]).filter((v) => !items.includes(v));
+  return `<div class="wz-add"><input id="wzIn" aria-label="${k === 'membri' ? 'Nome e cognome' : 'Nome'}" placeholder="${k === 'membri' ? 'Nome e cognome' : 'Scrivi qui'}" autocomplete="off">
+      <button type="button" data-w="add">${ico('piu')}Aggiungi</button></div>
+    ${sug.length ? `<div class="sugg">${sug.map((v) => `<button type="button" class="light" data-w="sug" data-v="${esc(v)}">${ico('piu')}${esc(v)}</button>`).join('')}</div>` : ''}
+    <ul class="wz-list">${items.map((v, i) => `<li><span style="flex:1">${esc(v)}</span><button type="button" class="danger" data-w="del" data-i="${i}" aria-label="Togli ${esc(v)}">${ico('elimina')}Togli</button></li>`).join('')}</ul>
+    <p class="muted">${items.length ? `Totale: <b>${items.length}</b>` : 'La lista è vuota.'}</p>`;
+}
+
+function wzBody(k) {
+  const d = wiz.d;
+  if (k === 'nome') return `<label>Nome della squadra<input data-f="nome" value="${esc(d.nome)}" placeholder="es. Squadra Alfa"></label>
+    <label>Da dove arriva (ente o gruppo)<input data-f="provenienza" value="${esc(d.provenienza)}" placeholder="es. PC Treviso"></label>`;
+  if (k === 'stato') return Object.entries(STATI).map(([v, [l, c]]) => `<button type="button" class="opt-big" data-w="pick" data-f="stato" data-v="${v}" aria-pressed="${d.stato === v}">
+    <span class="dot" style="background:${c}"></span><span>${l}<small>${STATI_AIUTO[v]}</small></span></button>`).join('');
+  if (k === 'capo') return `<label>Nome e cognome<input data-f="capo" value="${esc(d.capo)}" autocomplete="${wiz.mode === 'mia' ? 'name' : 'off'}"></label>
+    <label>Numero di telefono<input data-f="telefono" type="tel" inputmode="tel" value="${esc(d.telefono)}" autocomplete="${wiz.mode === 'mia' ? 'tel' : 'off'}"></label>`;
+  if (k === 'postazione_id') return [...postazioni(), { id: '', nome: wiz.mode === 'mia' ? 'Non siamo in una postazione' : 'Decido più tardi', icona: 'pin', colore: '#94a3b8' }]
+    .map((p) => `<button type="button" class="opt-big" data-w="pick" data-f="postazione_id" data-v="${p.id}" aria-pressed="${d.postazione_id === p.id}">
+      <span class="ico" style="--c:${esc(p.colore)}">${ico(p.icona)}</span><span>${esc(p.nome)}</span></button>`).join('');
+  if (k === 'fine') {
+    const idx = (key) => wiz.steps.findIndex((x) => x.k === key);
+    const row = (key, label, val) => `<li><span style="flex:1"><small class="muted">${label}</small><br>${val}</span>
+      <button type="button" class="light small" data-w="go" data-i="${idx(key)}">Cambia</button></li>`;
+    const diff = sqDiff(wzOrig(), d);
+    return `<ul class="wz-list">${wiz.mode === 'nuova' ? row('nome', 'Squadra', `<b>${esc(d.nome)}</b>${d.provenienza ? ' · ' + esc(d.provenienza) : ''}`) : ''}
+      ${row('stato', 'Stato', `${dot(d)} ${stato(d)[0]}`)}
+      ${row('capo', 'Caposquadra', esc([d.capo, d.telefono].filter(Boolean).join(' · ')) || vuoto)}
+      ${row('membri', 'Persone', d.membri.length ? `<b>${d.membri.length}</b> · ${elenco(d.membri)}` : vuoto)}
+      ${row('mezzi', 'Mezzi', elenco(d.mezzi))}${row('attrezzi', 'Attrezzi', elenco(d.attrezzi))}
+      ${row('postazione_id', 'Postazione', base(d.postazione_id) ? esc(base(d.postazione_id).nome) : 'nessuna')}</ul>
+      ${wiz.mode === 'mia' ? `<p class="muted">${diff.length ? `Hai cambiato ${diff.length === 1 ? '1 informazione' : diff.length + ' informazioni'}.` : 'Non hai cambiato niente.'}</p>` : ''}`;
+  }
+  return wzList(k);
+}
+
+// schermata finale del COC: codice e QR da far inquadrare al caposquadra
+function wzDone(s) {
+  const qr = qrcode(0, 'M'); qr.addData(inviteUrl(s)); qr.make();
+  return `<div class="wz" style="text-align:center">
+    <div class="wz-top"><span style="flex:1"></span><button type="button" class="light small" data-w="close">Chiudi</button></div>
+    <h2 id="wzTitle" tabindex="-1" style="margin-top:20px">${ico('check')} ${esc(s.nome)} è pronta</h2>
+    <p class="help">Fai inquadrare questo QR al caposquadra: entrerà subito, senza password.</p>
+    <div style="background:#fff;border-radius:16px;padding:12px;box-shadow:var(--shadow-soft);align-self:center">${qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true }).replace('<svg ', '<svg style="width:240px;height:240px" ')}</div>
+    <p style="margin:18px 0 4px">Oppure detta il codice:</p>
+    <p style="font:700 2rem ui-monospace,Consolas,monospace;letter-spacing:6px;margin:0">${esc(s.codice)}</p>
+    <div class="wz-foot"><button type="button" class="light" data-w="again">${ico('piu')}Un'altra squadra</button><button type="button" data-w="close">Fatto</button></div></div>`;
+}
+
+function renderWizard(focus) {
+  if (wiz.done) { $('wizard').innerHTML = wzDone(wiz.done); $('wzTitle').focus(); return; }
+  const n = wiz.steps.length, st = wiz.steps[wiz.step], last = wiz.step === n - 1, coc = wiz.mode === 'nuova';
+  $('wizard').innerHTML = `<div class="wz">
+    <div class="wz-top"><span class="muted" style="flex:1">${coc ? 'Nuova squadra · ' : ''}Passo <b>${wiz.step + 1}</b> di ${n}</span><button type="button" class="light small" data-w="close">Esci</button></div>
+    <div class="wz-bar"><i style="width:${((wiz.step + 1) / n) * 100}%"></i></div>
+    <h2 id="wzTitle" tabindex="-1">${(coc && st.tc) || st.t}</h2><p class="help">${(coc && st.hc) || st.h}</p>
+    <div class="wz-body">${wzBody(st.k)}</div>
+    <p class="err" id="wzErr" role="alert"></p>
+    <div class="wz-foot">${wiz.step ? '<button type="button" class="light" data-w="back">Indietro</button>' : ''}
+      ${last ? `<button type="button" data-w="send">${ico('check')}${coc ? 'Crea squadra' : 'Invia al COC'}</button>` : '<button type="button" data-w="next">Avanti</button>'}</div></div>`;
+  ($('wizard').querySelector(focus) || $('wzTitle')).focus();
+}
+
+function wzGo(step) {
+  const c = String(wiz.d.capo || '').trim(); // il caposquadra entra subito tra le persone
+  if (wiz.steps[wiz.step].k === 'capo' && c && !wiz.d.membri.includes(c)) wiz.d.membri.unshift(c);
+  if (wiz.steps[wiz.step].k === 'nome' && !String(wiz.d.nome || '').trim()) {
+    $('wzErr').textContent = 'Scrivi il nome della squadra per continuare.';
+    return $('wizard').querySelector('[data-f=nome]').focus();
+  }
+  wiz.step = wiz.ret ? wiz.steps.length - 1 : step; wiz.ret = false; renderWizard();
+}
+
+$('wizard').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-w]');
+  if (!b || !wiz) return;
+  const w = b.dataset.w, k = wiz.steps[wiz.step].k, list = wiz.d[k];
+  // un nome scritto ma non aggiunto non va perso
+  const typed = $('wzIn')?.value.trim();
+  if ((w === 'add' || w === 'next') && typed && Array.isArray(list) && !list.includes(typed)) list.push(typed);
+  if (w === 'add') renderWizard('#wzIn');
+  else if (w === 'sug') { if (!list.includes(b.dataset.v)) list.push(b.dataset.v); renderWizard('#wzIn'); }
+  else if (w === 'del') { list.splice(+b.dataset.i, 1); renderWizard('#wzIn'); }
+  else if (w === 'pick') { wiz.d[b.dataset.f] = b.dataset.v; wzGo(wiz.step + 1); }
+  else if (w === 'next') wzGo(wiz.step + 1);
+  else if (w === 'back') { wiz.ret = false; wiz.step--; renderWizard(); }
+  else if (w === 'go') { wiz.step = +b.dataset.i; wiz.ret = true; renderWizard(); }
+  else if (w === 'again') openWizard('nuova');
+  else if (w === 'close') {
+    const fatto = wiz.done;
+    if (fatto || !sqDiff(wzOrig(), wiz.d).length && !wiz.d.nome || confirm('Uscire senza salvare? Quello che hai inserito andrà perso.')) {
+      closeWizard();
+      if (fatto) { lastCreated = fatto; tab = 'squadre'; localStorage.setItem('squadre-tab', tab); await reload(); }
+    }
+  } else if (w === 'send') {
+    try {
+      if (wiz.mode === 'nuova') {
+        wiz.done = await api('POST', 'squadre', wiz.d);
+        renderWizard();
+        state = await getStato(); // aggiorna i dati sotto, senza chiudere la schermata del QR
+        return;
+      }
+      const diff = sqDiff(state.squadre[0], wiz.d);
+      if (!diff.length) return closeWizard();
+      if (!confirm('Inviare queste informazioni al COC?\n\n' + diff.join('\n'))) return;
+      await api('PUT', 'mia-squadra', wiz.d);
+      closeWizard(); okMsg = 'Informazioni inviate al COC.'; await reload();
+    } catch (err) { $('wzErr').textContent = err.message; }
+  }
+});
+$('wizard').addEventListener('input', (e) => {
+  const f = e.target.dataset.f;
+  if (f && wiz) { wiz.d[f] = e.target.value; if (f === 'nome') $('wzErr').textContent = ''; }
+});
+$('wizard').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && e.target.id === 'wzIn') { e.preventDefault(); $('wizard').querySelector('[data-w=add]').click(); }
+});
+
+// ---------- cambio rapido di stato e postazione (squadra e COC) ----------
+function openSheet(field, sid) {
+  const s = squadra(sid);
+  const opts = field === 'stato'
+    ? Object.entries(STATI).map(([v, [l, c]]) => [v, `<span class="dot" style="background:${c}"></span><span>${l}<small>${STATI_AIUTO[v]}</small></span>`])
+    : [...postazioni().map((p) => [p.id, `<span class="ico" style="--c:${esc(p.colore)}">${ico(p.icona)}</span><span>${esc(p.nome)}</span>`]),
+      ['', `<span class="ico" style="--c:#94a3b8">${ico('pin')}</span><span>Nessuna postazione</span>`]];
+  const cur = field === 'stato' ? (s.stato || 'disponibile') : (s.postazione_id || '');
+  sheet = { field, sid };
+  $('sheet').innerHTML = `<div class="sheet-box"><div class="wz-top"><b id="sheetTitle" style="flex:1;font-size:1.1rem">${field === 'stato' ? 'Cambia stato' : 'Cambia postazione'}</b>
+    <button type="button" class="light small" data-s="close">Chiudi</button></div><p class="muted" style="margin:4px 0 12px">${esc(s.nome)}</p>
+    ${opts.map(([v, html]) => `<button type="button" class="opt-big" data-s="pick" data-v="${v}" aria-pressed="${v === cur}">${html}</button>`).join('')}</div>`;
+  $('sheet').classList.add('on');
+  $('sheet').querySelector('[aria-pressed=true]')?.focus();
+}
+function closeSheet() { sheet = null; $('sheet').classList.remove('on'); }
+
+async function quickSet(sid, field, v, prev) {
+  try { await api('PUT', pathOf(sid), { [field]: v }); } catch (err) { return alert(err.message); }
+  await reload();
+  const label = field === 'stato' ? 'Stato: ' + stato({ stato: v })[0] : field === 'postazione_id' ? 'Postazione: ' + (base(v)?.nome || 'nessuna')
+    : etichetta(sid, field) + ': ' + (prev === undefined ? 'ripristinato' : 'salvato');
+  toast(label, prev === undefined ? null : () => quickSet(sid, field, prev));
+}
+
+let toastTimer;
+function toast(text, undo) {
+  $('toastText').textContent = text;
+  $('toastUndo').hidden = !undo;
+  $('toastUndo').onclick = () => { $('toast').classList.remove('on'); undo(); };
+  $('toast').classList.add('on');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $('toast').classList.remove('on'), 7000);
+}
+
+// sul computer: Ctrl+Invio (o Cmd+Invio) nel testo invia/salva, Invio da solo va a capo
+$('sheet').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && e.target.matches('textarea')) { e.preventDefault(); e.target.form?.requestSubmit(); }
+});
+$('sheet').addEventListener('click', (e) => {
+  if (e.target.id === 'sheet') return closeSheet();
+  if (e.target.closest('[data-svuota]')) { const i = $('sheet').querySelector('[name=v]'); i.value = ''; i.focus(); return; }
+  const pr = e.target.closest('[data-preset]');
+  if (pr) { const t = $('sheet').querySelector('textarea'); t.value = pr.textContent; t.focus(); t.setSelectionRange(t.value.length, t.value.length); return; }
+  const b = e.target.closest('[data-s]');
+  if (!b || !sheet) return;
+  if (b.dataset.s === 'close') return closeSheet();
+  const { field, sid } = sheet, s = squadra(sid);
+  const prev = field === 'stato' ? (s.stato || 'disponibile') : (s.postazione_id || '');
+  closeSheet();
+  if (b.dataset.v !== prev) quickSet(sid, field, b.dataset.v, prev); // un tocco = salvato; l'avviso permette di annullare
+});
+
+// ---------- azioni: un solo gestore per tutti i pulsanti ----------
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-act]');
+  if (!b) return;
+  const { act, id } = b.dataset;
+  const s = squadra(id), p = base(id);
+  if (act === 'tel') { e.preventDefault(); return $('telmenu').hidden || $('telmenu').dataset.da !== b.dataset.tel ? (telMenu(b), $('telmenu').dataset.da = b.dataset.tel) : closeTel(); }
+  try {
+    if (act === 'tab') {
+      if (addingBase || addingSede) { addingBase = addingSede = false; document.body.classList.remove('adding'); }
+      mostraMappa(id === 'mappa');
+      if (id !== 'mappa' && id !== 'mia') { tab = id; editing = null; localStorage.setItem('squadre-tab', tab); }
+      render(); if (id !== 'mappa') $('content').scrollTop = 0;
+    }
+    else if (act === 'edit') { editing = id; render(); mostraIn($('content').querySelector('form.editing')); }
+    else if (act === 'cancel') { editing = null; render(); }
+    else if (act === 'go') { mostraMappa(); render(); map.setView([p.lat, p.lon], 17); }
+    else if (act === 'qr-base') showQr(p.coc ? 'Sede COC' : 'Postazione', p.nome, gmaps(p), () => stampaQr(p.coc ? 'Sede COC' : 'Postazione', p.nome, gmaps(p),
+      `${p.coc ? esc(state.coc.sede_indirizzo || '') + '<br>' : ''}${p.note ? esc(p.note) + '<br>' : ''}<span class="muted">Coordinate ${p.lat.toFixed(6)}, ${p.lon.toFixed(6)}</span>`), 'Chi lo inquadra col telefono ha le indicazioni stradali fin qui.');
+    else if (act === 'qr-inv') showQr('Invito squadra', s.nome, inviteUrl(s), () => schedaSquadra(s),
+      `Fallo inquadrare a chi deve entrare, oppure dagli il codice<br><b>${esc(s.codice)}</b>`);
+    else if (act === 'add-base') { mostraMappa(); addingBase = true; editing = null; document.body.classList.add('adding'); render(); }
+    else if (act === 'ef') openField(id, b.dataset.k);
+    else if (act === 'pos-qui') await quickSet(id, 'posizione', 'In postazione', s.posizione || '');
+    else if (act === 'filtro') { filtro = !id || filtro === id ? null : id; render(); }
+    else if (act === 'msg') { sheet = { msg: id }; sheetForm('msg', id ? 'Messaggio a ' + esc(s.nome) : 'Messaggio a tutte le squadre',
+      id ? 'La squadra lo vede in evidenza e conferma con «Ricevuto».' : 'Ogni squadra lo vede in evidenza e conferma con «Ricevuto».',
+      `<div class="preset" role="group" aria-label="Messaggi pronti">${MSG_PRONTI.map((t) => `<button type="button" class="light small" data-preset>${esc(t)}</button>`).join('')}</div>
+      <textarea name="testo" rows="4" required aria-labelledby="sheetTitle" enterkeyhint="send" placeholder="Scrivi il messaggio o tocca uno di quelli pronti"></textarea>`, 'Invia'); }
+    else if (act === 'letto') { await api('POST', `messaggi/${id}/letto`); await reload(); }
+    else if (act === 'rich') { sheet = { rich: id }; sheetForm('rich', RICH[id][0], 'Arriva subito alla sala operativa, con un avviso sonoro.',
+      `<label>Dettagli${id === 'altro' ? '' : ' (facoltativo)'}<textarea name="testo" rows="3" ${id === 'altro' ? 'required' : ''} placeholder="es. quante persone, che materiale…"></textarea></label>`, 'Invia al COC'); }
+    else if (act === 'gestita') { await api('PUT', 'richieste/' + id, {}); await reload(); }
+    else if (act === 'pres') {
+      const tutti = b.dataset.nome === '*', esce = b.dataset.az === 'esce';
+      if (tutti && esce && !confirm('Chiudere il servizio per tutta la squadra?')) return;
+      await api('POST', 'presenze', { sid: id, nome: b.dataset.nome, azione: b.dataset.az }); await reload();
+    }
+    else if (act === 'gps-on') gpsStart();
+    else if (act === 'gps-off') { gpsStop(true); render(); }
+    else if (act === 'go-gps') { mostraMappa(); render(); map.setView([s.gps.lat, s.gps.lon], 17); }
+    else if (act === 'report') await report();
+    else if (act === 'concludi') {
+      if (!confirm('CONCLUDERE L\'EVENTO?\n\nVerranno cancellati: diario, messaggi, richieste, presenze e posizioni GPS delle squadre.\nSquadre, postazioni e dati del COC restano.\n\nPrima conviene scaricare il "Report evento (PDF)". Una copia completa viene comunque salvata sul server (cartella data/archivio).')) return;
+      const r = await api('POST', 'evento/concludi', { conferma: 'CONCLUDI' });
+      await reload(); toast('Evento concluso. Copia salvata: ' + r.archivio);
+    }
+    else if (act === 'scheda') schedaSquadra(s);
+    else if (act === 'q-stato') openSheet('stato', id);
+    else if (act === 'q-post') openSheet('postazione_id', id);
+    else if (act === 'wizard') openWizard('mia');
+    else if (act === 'wizard-new') openWizard('nuova');
+    else if (act === 'go-sede') { mostraMappa(); render(); map.setView([state.coc.sede_lat, state.coc.sede_lon], 17); }
+    else if (act === 'qr-sede') showQr('Sede COC', state.coc.sede_nome, gmaps(sede()), () => stampaQr('Sede COC', state.coc.sede_nome, gmaps(sede()),
+      `${state.coc.sede_indirizzo ? esc(state.coc.sede_indirizzo) + '<br>' : ''}${state.coc.telefono ? `Sala operativa: <b>${telA(state.coc.telefono)}</b><br>` : ''}<span class="muted">Coordinate ${state.coc.sede_lat.toFixed(6)}, ${state.coc.sede_lon.toFixed(6)}</span>`), 'Chi lo inquadra col telefono ha le indicazioni stradali fin qui.');
+    else if (act === 'move-sede') { mostraMappa(); addingSede = true; editing = null; document.body.classList.add('adding'); render(); }
+    else if (act === 'cancel-sede') { addingSede = false; document.body.classList.remove('adding'); render(); }
+    else if (act === 'cancel-add') { addingBase = false; document.body.classList.remove('adding'); render(); }
+    else if (act === 'open-sq') {
+      mostraMappa(false); aperte.add(id); tab = 'squadre'; localStorage.setItem('squadre-tab', tab); render();
+      const card = $('content').querySelector(`[data-card="${id}"]`);
+      mostraIn(card, true); card?.classList.add('flash');
+    }
+    else if (act === 'del-base' && confirm(`Eliminare la postazione "${p.nome}"? Le sue squadre restano senza postazione.`)) { await api('DELETE', 'postazioni/' + id); editing = null; await reload(); }
+    else if (act === 'del-sq' && confirm(`Eliminare la squadra "${s.nome}"?`)) { await api('DELETE', 'squadre/' + id); editing = null; await reload(); }
+    else if (act === 'new-code' && confirm('Il vecchio codice smetterà di funzionare e la squadra dovrà rientrare. Continuare?')) { await api('POST', `squadre/${id}/nuovo-codice`); editing = null; await reload(); }
+  } catch (err) { alert(err.message); }
+});
+document.addEventListener('toggle', (e) => { // 'toggle' non risale: si ascolta in cattura
+  const id = e.target.matches?.('details.sq') && e.target.dataset.card;
+  if (id) e.target.open ? aperte.add(id) : aperte.delete(id);
+}, true);
+document.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.chip')) { e.preventDefault(); e.target.click(); } });
+document.addEventListener('change', (e) => {
+  if (e.target.matches('[data-diario]')) { diarioSq = e.target.value; return render(); }
+  const pid = e.target.dataset?.assign;
+  if (pid && e.target.value) { map.closePopup(); assign(e.target.value, pid); }
+});
+document.addEventListener('input', (e) => {
+  if (e.target.name === 'colore_custom') e.target.form.querySelector('[value=custom]').checked = true;
+});
+
+document.addEventListener('submit', async (e) => {
+  const f = e.target, kind = f.dataset.form;
+  if (!kind) return;
+  e.preventDefault();
+  const d = Object.fromEntries(new FormData(f));
+  try {
+    if (kind === 'msg' || kind === 'rich') {
+      if (kind === 'msg') await api('POST', 'messaggi', { testo: d.testo, a: sheet.msg || null });
+      else await api('POST', 'richieste', { tipo: sheet.rich, testo: d.testo });
+      closeSheet(); await reload();
+      return toast(kind === 'msg' ? 'Messaggio inviato' : 'Richiesta inviata al COC');
+    }
+    if (kind === 'field') {
+      const { sid, edit: k } = sheet, prev = valore(sid, k), v = daTesto(k, d.v);
+      if (comeTesto(k, prev) === comeTesto(k, v)) return closeSheet();
+      // la squadra conferma prima di inviare al COC; il COC salva subito e può annullare dall'avviso
+      if (state.ruolo !== 'coc' && !confirm('Inviare al COC questa modifica?\n\n' + sqDiff(squadra(sid), { [k]: v }).join('\n'))) return;
+      await api('PUT', pathOf(sid), { [k]: v });
+      closeSheet(); await reload();
+      return toast(etichetta(sid, k) + ': salvato', () => quickSet(sid, k, prev));
+    }
+    if (kind === 'base') {
+      await api('PUT', 'postazioni/' + f.dataset.id, { nome: d.nome, note: d.note, icona: d.icona,
+        colore: d.colore === 'custom' ? d.colore_custom : d.colore });
+    }
+    editing = null;
+    await reload();
+  } catch (err) {
+    const m = f.querySelector('[data-msg]');
+    if (m) m.textContent = err.message; else alert(err.message);
+  }
+});
+
+// trascina una squadra su una base (o su "Senza base")
+document.addEventListener('dragstart', (e) => { const c = e.target.closest?.('[data-drag]'); if (c) { e.dataTransfer.setData('text/plain', c.dataset.drag); document.body.classList.add('trascina'); } });
+document.addEventListener('dragend', () => document.body.classList.remove('trascina'));
+document.addEventListener('dragover', (e) => { const z = e.target.closest?.('.zone'); if (z) { e.preventDefault(); z.classList.add('over'); } });
+document.addEventListener('dragleave', (e) => e.target.closest?.('.zone')?.classList.remove('over'));
+document.addEventListener('drop', (e) => {
+  const z = e.target.closest?.('.zone'); if (!z) return;
+  e.preventDefault(); z.classList.remove('over');
+  const sid = e.dataTransfer.getData('text/plain');
+  if (sid && (squadra(sid)?.postazione_id || '') !== z.dataset.zone) assign(sid, z.dataset.zone || null);
+});
+
+// Avvio: link d'invito (?codice=...) oppure sessione salvata
+const invite = new URLSearchParams(location.search).get('codice');
+if (new URLSearchParams(location.search).has('scan')) { history.replaceState(null, '', location.pathname); if (!token) apriScanner(); }
+if (invite) { history.replaceState(null, '', location.pathname); login({ codice: invite }); }
+else if (token) start().catch(logout);
+// aggiornamento periodico: mai mentre qualcosa è in modifica o si sta scrivendo
+let popupAperto = false; // un riquadro della mappa aperto non va chiuso dall'aggiornamento
+const refresh = () => {
+  if (token && state && !document.hidden && !editing && !popupAperto && !wiz && !sheet && !addingBase && !addingSede
+    && !document.activeElement?.closest('#content form, #content select, .leaflet-popup')) reload().catch(() => {});
+  // il GPS manda aggiornamenti solo quando ci si muove: da fermi si rinvia la posizione ogni minuto
+  // da fermi il GPS non manda nulla di nuovo: si rinvia l'ultima posizione, così il COC la vede sempre aggiornata
+  const dal = Date.now() - gpsLast; // una posizione nuova arrivata appena dopo un invio parte al giro successivo
+  if (gpsWatch !== null && gpsPos && (dal > GPS_FERMI || (gpsPos !== gpsInviata && dal > GPS_MOVIMENTO))) gpsSend(gpsPos);
+};
+setInterval(refresh, 5000);
+document.addEventListener('visibilitychange', refresh); // tornando sulla scheda i dati sono subito aggiornati
+</script>
+</body>
+</html>
