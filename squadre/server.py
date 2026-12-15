@@ -23,6 +23,7 @@ DATA = ROOT / "data" / "gestore.json"
 PORT = int(os.environ.get("PORT", 8100))
 PWD_FILE = ROOT / "data" / "password_coc.txt"
 # HTTPS sulla rete locale: il browser apre la fotocamera dal vivo (lettura QR) e il GPS solo su pagine sicure
+PAGES_ORIGIN = "https://newscastelfrancoveneto-lab.github.io"
 HTTPS_PORT = int(os.environ.get("HTTPS_PORT", 8443))
 CERT, KEY = ROOT / "data" / "https_cert.pem", ROOT / "data" / "https_key.pem"
 
@@ -261,6 +262,11 @@ class Handler(SimpleHTTPRequestHandler):
         pass
 
     def end_headers(self):
+        if self.headers.get("Origin") == PAGES_ORIGIN and self.path.startswith("/api/"):  # pagina su GitHub Pages, come admin.html
+            self.send_header("Access-Control-Allow-Origin", PAGES_ORIGIN)
+            self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
+            self.send_header("Vary", "Origin")
         self.send_header("X-Frame-Options", "SAMEORIGIN")  # niente pagina dentro siti altrui (clickjacking)
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "strict-origin-when-cross-origin")
@@ -288,6 +294,11 @@ class Handler(SimpleHTTPRequestHandler):
         if s and now() - s.get("creata", 0) > DURATA_SESSIONE[s["ruolo"]]:
             return None
         return s
+
+    def do_OPTIONS(self):
+        self.send_response(204)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
 
     def do_GET(self):
         if self.path.startswith("/pi/"):
