@@ -1,0 +1,122 @@
+"""Self-check: python test_server.py (avvia il server su una porta e un file dati temporanei)."""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+from pathlib import Path
+
+PORT = 8199
+tmp = Path(tempfile.mkdtemp())
+src = Path(__file__).parent
+(tmp / "static").mkdir()
+(tmp / "server.py").write_text((src / "server.py").read_text(encoding="utf-8"), encoding="utf-8")
+proc = subprocess.Popen([sys.executable, str(tmp / "server.py")], env={**os.environ, "PORT": str(PORT), "HTTPS_PORT": str(PORT + 1), "COC_PASSWORD": "pw"})
+
+
+def call(method, path, body=None, tok=None):
+    req = urllib.request.Request(f"http://127.0.0.1:{PORT}/api/{path}", method=method,
+                                 data=json.dumps(body).encode() if body is not None else None,
+                                 headers={"Content-Type": "application/json", "Authorization": f"Bearer {tok or ''}"})
+    try:
+        with urllib.request.urlopen(req) as r:
+            return r.status, json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        return e.code, json.loads(e.read())
+
+
+try:
+    time.sleep(1)
+    assert call("POST", "login", {"password": "x"})[0] == 401
+    coc = call("POST", "login", {"password": "pw"})[1]["token"]
+    assert call("GET", "stato")[0] == 401
+    p = call("POST", "postazioni", {"nome": "Piazza", "lat": 45.67, "lon": 11.92}, coc)[1]
+    s1 = call("POST", "squadre", {"nome": "A", "postazione_id": p["id"], "membri": ["Mario", " ", "Anna"]}, coc)[1]
+    assert s1["membri"] == ["Mario", "Anna"] and len(s1["codice"]) == 6
+    s2 = call("POST", "squadre", {"nome": "B"}, coc)[1]
+    assert call("POST", "squadre", {"postazione_id": "nope"}, coc)[0] == 400
+    assert call("PUT", "squadre/nope", {}, coc)[0] == 400
+
+    sq = call("POST", "login", {"codice": s1["codice"].lower()}, None)[1]["token"]
+    st = call("GET", "stato", tok=sq)[1]
+    assert [s["id"] for s in st["squadre"]] == [s1["id"]]
+    assert "codice" not in st["altre"][0] and "telefono" not in st["altre"][0]
+    assert call("POST", "postazioni", {"lat": 1, "lon": 1}, sq)[0] == 403
+    assert call("PUT", f"squadre/{s2['id']}", {"nome": "hack"}, sq)[0] == 403
+    assert call("PUT", "mia-squadra", {"nome": "A", "mezzi": ["Pickup"], "postazione_id": p["id"]}, sq)[1]["mezzi"] == ["Pickup"]
+
+    assert p["colore"] == "#1565c0" and p["icona"] == "casa"
+    assert call("PUT", f"postazioni/{p['id']}", {"colore": "#C62828", "icona": "mezzi"}, coc)[1]["colore"] == "#c62828"
+    assert call("PUT", f"postazioni/{p['id']}", {"colore": "red"}, coc)[0] == 400
+    assert call("PUT", f"postazioni/{p['id']}", {"icona": "<script>"}, coc)[0] == 400
+    assert s1["stato"] == "disponibile"
+    assert call("PUT", f"squadre/{s1['id']}", {"stato": "impegnata"}, coc)[1]["stato"] == "impegnata"
+    assert call("PUT", f"squadre/{s1['id']}", {"stato": "boh"}, coc)[0] == 400
+    c = call("PUT", "coc", {"capo_nome": "Rossi", "contatti": [{"nome": "X", "telefono": "1"}, {"nome": "vuoto"}]}, coc)[1]
+    assert c["capo_nome"] == "Rossi" and c["contatti"] == [{"nome": "X", "telefono": "1"}] and c["sede_lat"] == 45.670167
+    c = call("PUT", "coc", {"sede_lat": 45.6, "sede_lon": 11.9}, coc)[1]
+    assert c["capo_nome"] == "Rossi" and c["sede_lat"] == 45.6
+    assert call("PUT", "coc", {"sede_lat": "x"}, coc)[0] == 400
+    assert call("PUT", "coc", {"capo_nome": "hack"}, sq)[0] == 403
+    # spostare una squadra non deve cancellarne i dati
+    moved = call("PUT", f"squadre/{s1['id']}", {"postazione_id": None}, coc)[1]
+    assert moved["postazione_id"] is None and moved["membri"] == ["Mario", "Anna"] and moved["mezzi"] == ["Pickup"]
+    assert call("PUT", f"squadre/{s1['id']}", {"capo": "Luca"}, coc)[1]["membri"] == ["Luca", "Mario", "Anna"]  # capo sempre in squadra
+    assert call("PUT", f"squadre/{s1['id']}", {"capo": "Mario"}, coc)[1]["membri"] == ["Luca", "Mario", "Anna"]  # niente doppioni
+    assert call("PUT", f"squadre/{s2['id']}", {"postazione_id": "coc"}, coc)[1]["postazione_id"] == "coc"  # sede COC come postazione
+
+    # diario, messaggi, richieste, posizione, presenze
+    st = call("GET", "stato", tok=coc)[1]
+    assert any("In intervento" in d["testo"] for d in st["diario"]) and st["visto"][s1["id"]] > 0
+    msg = call("POST", "messaggi", {"testo": "Rientrate", "a": None}, coc)[1]
+    assert call("POST", "messaggi", {"testo": " "}, coc)[0] == 400
+    assert call("POST", "messaggi", {"testo": "x"}, sq)[0] == 403
+    assert call("GET", "stato", tok=sq)[1]["messaggi"][-1]["letto"] is None
+    call("POST", f"messaggi/{msg['id']}/letto", {}, sq)
+    sst = call("GET", "stato", tok=sq)[1]
+    assert sst["messaggi"][-1]["letto"] and "letti" not in sst["messaggi"][-1] and "diario" not in sst
+    assert call("POST", "richieste", {"tipo": "boh"}, sq)[0] == 400
+    r = call("POST", "richieste", {"tipo": "rinforzi", "testo": "2 persone"}, sq)[1]
+    assert call("PUT", f"richieste/{r['id']}", {}, sq)[0] == 403
+    assert call("PUT", f"richieste/{r['id']}", {}, coc)[1]["gestita"]
+    assert call("POST", "posizione", {"lat": 45.6, "lon": 11.9, "acc": 12}, sq)[1]["acc"] == 12
+    assert call("POST", "posizione", {"lat": "x", "lon": 1}, sq)[0] == 400
+    assert "gps" not in call("GET", "stato", tok=sq)[1]["altre"][0]
+    assert call("POST", "presenze", {"nome": "Anna", "azione": "entra"}, sq)[0] == 200
+    assert call("POST", "presenze", {"nome": "Anna", "azione": "entra"}, sq)[0] == 400  # già in servizio
+    assert call("POST", "presenze", {"nome": "Sconosciuto", "azione": "entra"}, sq)[0] == 400
+    assert call("POST", "presenze", {"sid": s1["id"], "nome": "*", "azione": "esce"}, coc)[0] == 200
+    pr = call("GET", "stato", tok=coc)[1]["presenze"]
+    assert len(pr) == 1 and pr[0]["uscita"]
+
+    call("POST", f"squadre/{s1['id']}/nuovo-codice", None, coc)
+    assert call("GET", "stato", tok=sq)[0] == 401  # vecchia sessione revocata
+    call("DELETE", f"postazioni/{p['id']}", None, coc)
+    assert all(s["postazione_id"] != p["id"] for s in call("GET", "stato", tok=coc)[1]["squadre"])
+    assert call("PUT", f"squadre/{s1['id']}", {"posizione": "Via Roma 12, argine"}, coc)[0] == 200  # (la sessione squadra qui è già revocata)
+    assert call("GET", "stato", tok=coc)[1]["diario"][-1]["testo"] == "Posizione attuale: Via Roma 12, argine"
+    assert call("POST", "evento/concludi", {}, coc)[0] == 400  # serve la conferma
+    assert call("POST", "evento/concludi", {"conferma": "CONCLUDI"}, None)[0] == 401  # senza accesso
+    r = call("POST", "evento/concludi", {"conferma": "CONCLUDI"}, coc)
+    assert r[0] == 200 and (tmp / "data" / "archivio" / r[1]["archivio"]).exists()
+    st = call("GET", "stato", tok=coc)[1]
+    assert len(st["diario"]) == 1 and not st["messaggi"] and not st["richieste"] and not st["presenze"] and st["squadre"]
+    # blocco dopo 5 tentativi sbagliati: poi anche la password giusta è rifiutata per 10 minuti
+    for _ in range(5):
+        assert call("POST", "login", {"codice": "ZZZZZZ"})[0] == 401
+    assert call("POST", "login", {"password": "pw"})[0] == 429
+    assert call("GET", "stato", tok=coc)[0] == 200  # le sessioni già aperte restano valide
+    # versione HTTPS (certificato autofirmato creato al primo avvio): stessa API
+    import ssl
+    nv = ssl.create_default_context(); nv.check_hostname = False; nv.verify_mode = ssl.CERT_NONE
+    try:
+        urllib.request.urlopen(f"https://127.0.0.1:{PORT + 1}/api/stato", context=nv)
+        assert False, "senza sessione deve dare 401"
+    except urllib.error.HTTPError as e:
+        assert e.code == 401, e.code
+    assert (tmp / "data" / "https_cert.pem").exists()
+    print("OK")
+finally:
+    proc.terminate()
