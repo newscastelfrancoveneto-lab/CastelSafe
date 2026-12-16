@@ -3450,9 +3450,12 @@ const baseSatellite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/s
 // sfondo del menu livelli: le tile vanno sotto a tutti gli altri livelli
 function setBaseMap(sat) {
   const [on, off] = sat ? [baseSatellite, baseStradale] : [baseStradale, baseSatellite];
+  try { localStorage.setItem('baseMapSat', sat ? '1' : ''); } catch (e) {}
   if (map.hasLayer(on)) return;
   map.removeLayer(off); on.addTo(map).bringToBack();
 }
+const baseMapSat = (() => { try { return localStorage.getItem('baseMapSat') === '1'; } catch (e) { return false; } })();
+if (baseMapSat) setBaseMap(true);
 
 // ── LAYER GROUPS ──────────────────────────────────────────────────────────────
 const waterwayLayerGroup = L.layerGroup().addTo(map);
@@ -4665,11 +4668,11 @@ const LayerSwitcher = L.Control.extend({
         <div class="layer-control-section-title first">Sfondo</div>
         <div class="layer-control-items">
           <label class="layer-control-item">
-            <input type="radio" name="base-map" checked onchange="setBaseMap(false)">
+            <input type="radio" name="base-map" ${baseMapSat ? '' : 'checked'} onchange="setBaseMap(false)">
             Mappa
           </label>
           <label class="layer-control-item">
-            <input type="radio" name="base-map" onchange="setBaseMap(true)">
+            <input type="radio" name="base-map" ${baseMapSat ? 'checked' : ''} onchange="setBaseMap(true)">
             Satellite
           </label>
         </div>
