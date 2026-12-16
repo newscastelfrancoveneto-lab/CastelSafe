@@ -1217,6 +1217,20 @@
     }
     /* Stile personalizzato per le checkbox */
     .layer-control-item input[type="checkbox"], .layer-control-item input[type="radio"] { width: 16px; height: 16px; accent-color: var(--primary); cursor: pointer; }
+    .flusso { font-family: 'Inter', sans-serif; text-align: center; min-width: 160px; }
+    .flusso b { display: block; font-size: .95rem; color: #0f172a; }
+    .flusso button { margin-top: 10px; display: inline-flex; align-items: center; gap: 6px; background: none; border: 1px solid #e2e8f0; border-radius: 999px; padding: 5px 12px; color: var(--primary); font: 600 .78rem 'Inter', sans-serif; cursor: pointer; }
+    .flusso button:hover { background: var(--primary-light); border-color: transparent; }
+    /* legenda di monte/valle: barretta in basso, così non copre il percorso come il popup */
+    .flusso-barra { position: absolute; left: 50%; bottom: 36px; transform: translateX(-50%); z-index: 1000; display: none; align-items: center; gap: 12px; max-width: calc(100% - 140px); background: #fff; border-radius: 999px; box-shadow: 0 2px 10px rgba(0,0,0,.18); padding: 5px 5px 5px 14px; font: .78rem 'Inter', sans-serif; color: #475569; white-space: nowrap; }
+    .flusso-barra.on { display: flex; }
+    .flusso-barra b { color: #0f172a; font-weight: 600; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+    .flusso-barra i { display: inline-block; width: 14px; height: 4px; border-radius: 2px; vertical-align: middle; margin-right: 5px; }
+    .flusso-barra button { flex: none; width: 26px; height: 26px; border: 0; border-radius: 50%; background: #f1f5f9; color: #64748b; font-size: 16px; line-height: 1; cursor: pointer; }
+    .nome-osm .luogo { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; pointer-events: none; color: #fff; font: 700 13px/1.2 system-ui, -apple-system, 'Segoe UI', sans-serif; letter-spacing: .02em; text-shadow: 0 0 3px #000, 0 0 2px #000, 0 0 1px #000; }
+    .nome-osm .piazza { position: absolute; transform: translate(-50%, -50%); width: max-content; max-width: 100px; text-align: center; pointer-events: none; color: #fff; font: 600 11px/1.25 system-ui, -apple-system, 'Segoe UI', sans-serif; text-shadow: 0 0 3px #000, 0 0 2px #000, 0 0 1px #000; }
+    .nome-osm svg.via { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+    .nome-osm svg.via text { fill: #fff; stroke: rgba(0,0,0,.85); stroke-width: 3px; stroke-linejoin: round; paint-order: stroke; font: 600 11px system-ui, -apple-system, 'Segoe UI', sans-serif; }
     .layer-swatch { width: 22px; height: 4px; border-radius: 2px; display: inline-block; flex-shrink: 0; }
     .layer-swatch.area { height: 16px; border-radius: 4px; border: 2px solid; }
     .layer-swatch.alert { height: 16px; border-radius: 4px; border: 2px solid #b91c1c; background: rgba(220,38,38,0.35); }
@@ -3447,18 +3461,152 @@ const baseStradale = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}
 const baseSatellite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
   attribution: 'Immagini © Esri', maxZoom: 19
 });
-// sfondo del menu livelli: le tile vanno sotto a tutti gli altri livelli
-function setBaseMap(sat) {
-  const [on, off] = sat ? [baseSatellite, baseStradale] : [baseStradale, baseSatellite];
-  try { localStorage.setItem('baseMapSat', sat ? '1' : ''); } catch (e) {}
-  if (map.hasLayer(on)) return;
-  map.removeLayer(off); on.addTo(map).bringToBack();
+// ── NOMI DI VIE E LOCALITÀ (sfondo "mista") ──────────────────────────────────
+// Da OSM: per ogni via un'etichetta ogni ~200 m, col tratto di strada (±150 m) lungo cui scriverla;
+// le località dritte, ognuna dal suo zoom. Disegnati sopra il satellite, solo nella zona del comune.
+const NOMI_QUERY = '[out:json][timeout:40][bbox:45.6230,11.8730,45.7020,12.0020];(way["highway"]["highway"!~"^(proposed|construction|planned|abandoned|disused|razed)$"]["name"];node["place"]["name"];);out geom qt;';
+const NOMI_NO_STRADA = /^(proposed|construction|planned|abandoned|disused|razed)$/; // strade che non ci sono (ancora o più)
+const NOMI_PIAZZA = /^(piazza|piazzale|piazzetta|largo|campo)\b/i; // nome al centro, dritto, su più righe
+const NOMI_ZOOM_LUOGO = { city: 11, town: 11, village: 12, suburb: 13, hamlet: 14, quarter: 14, neighbourhood: 15, locality: 15, isolated_dwelling: 16 };
+function nomiDaOsm(elements) {
+  const M = 111320, K = Math.cos(45.67 * Math.PI / 180), vie = [], visti = new Map();
+  const r6 = (x) => +x.toFixed(6);
+  const ways = elements.filter(e => e.type === 'way' && e.tags?.name && !NOMI_NO_STRADA.test(e.tags.highway) && e.geometry?.length > 1).map(e => {
+    const seg = e.geometry.slice(1).map((p, i) => Math.hypot((p.lon - e.geometry[i].lon) * K * M, (p.lat - e.geometry[i].lat) * M));
+    return { e, seg, len: seg.reduce((a, b) => a + b, 0) };
+  }).sort((a, b) => b.len - a.len);
+  const piazze = [];
+  for (const { e, seg, len } of ways) {
+    const chiusa = e.geometry[0].lat === e.geometry.at(-1).lat && e.geometry[0].lon === e.geometry.at(-1).lon;
+    if (NOMI_PIAZZA.test(e.tags.name) || (chiusa && e.tags.area === 'yes')) {
+      // i tratti della stessa piazza (stesso nome, a meno di 300 m dal suo riquadro) si sommano nel riquadro
+      const g0 = e.geometry[0];
+      const fuori = (q) => Math.hypot(Math.max(q.s - g0.lat, 0, g0.lat - q.nn) * M, Math.max(q.w - g0.lon, 0, g0.lon - q.e) * K * M);
+      let pz = piazze.find(q => q.n === e.tags.name && fuori(q) < 300);
+      if (!pz) piazze.push(pz = { n: e.tags.name, s: g0.lat, w: g0.lon, nn: g0.lat, e: g0.lon });
+      e.geometry.forEach(q => { pz.s = Math.min(pz.s, q.lat); pz.nn = Math.max(pz.nn, q.lat); pz.w = Math.min(pz.w, q.lon); pz.e = Math.max(pz.e, q.lon); });
+      continue;
+    }
+    if (len < 60) continue;
+    // un nome ogni ~200 m di via, ciascuno col suo tratto di strada (±150 m) lungo cui scriverlo
+    const g = e.geometry, n = e.tags.name, gia = visti.get(n) || [], quanti = Math.max(1, Math.floor(len / 200));
+    const pt = (i, t) => [g[i].lat + (g[i + 1].lat - g[i].lat) * t, g[i].lon + (g[i + 1].lon - g[i].lon) * t];
+    visti.set(n, gia);
+    for (let q = 0; q < quanti; q++) {
+      const mid = (q + 0.5) * len / quanti, da = mid - 150, a = mid + 150;
+      const tratto = []; let s = 0, centro = null;
+      for (let i = 0; i < seg.length; i++) {
+        const s1 = s + seg[i], t = (x) => seg[i] ? (x - s) / seg[i] : 0;
+        if (!centro && s1 >= mid) centro = pt(i, t(mid));
+        if (s1 >= da && s <= a) {
+          if (!tratto.length) tratto.push(pt(i, Math.max(0, t(da))));
+          if (s1 <= a) tratto.push([g[i + 1].lat, g[i + 1].lon]); else { tratto.push(pt(i, t(a))); break; }
+        }
+        s = s1;
+      }
+      if (!centro || gia.some(v => Math.hypot((v.lat - centro[0]) * M, (v.lon - centro[1]) * K * M) < 150)) continue;
+      const v = { n, lat: r6(centro[0]), lon: r6(centro[1]), g: tratto.map(([la, lo]) => [r6(la), r6(lo)]) };
+      gia.push(v); vie.push(v);
+    }
+  }
+  const luoghi = elements.filter(e => e.type === 'node' && e.tags?.name && NOMI_ZOOM_LUOGO[e.tags.place] != null)
+    .map(e => ({ n: e.tags.name, lat: e.lat, lon: e.lon, z: NOMI_ZOOM_LUOGO[e.tags.place] }))
+    .concat(piazze.map(q => ({ n: q.n, lat: r6((q.s + q.nn) / 2), lon: r6((q.w + q.e) / 2), z: 16, p: 1 })))
+    .sort((a, b) => a.z - b.z);
+  return { vie, luoghi };
 }
-const baseMapSat = (() => { try { return localStorage.getItem('baseMapSat') === '1'; } catch (e) { return false; } })();
-if (baseMapSat) setBaseMap(true);
+// pezzo lungo w (pixel) al centro della linea, da sinistra a destra; null se il nome non ci sta
+function nomiLungo(pts, w) {
+  const cum = [0];
+  for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
+  const L = cum[cum.length - 1];
+  if (L < w + 8) return null;
+  const at = (s) => {
+    let i = 1; while (i < cum.length - 1 && cum[i] < s) i++;
+    const t = (s - cum[i - 1]) / ((cum[i] - cum[i - 1]) || 1);
+    return { x: pts[i - 1].x + (pts[i].x - pts[i - 1].x) * t, y: pts[i - 1].y + (pts[i].y - pts[i - 1].y) * t };
+  };
+  const a = (L - w) / 2, b = (L + w) / 2, out = [at(a)];
+  for (let i = 1; i < pts.length - 1; i++) if (cum[i] > a && cum[i] < b) out.push(pts[i]);
+  out.push(at(b));
+  return out[out.length - 1].x < out[0].x ? out.reverse() : out;
+}
+const nomiLayer = L.layerGroup();
+let nomiDati = null, nomiInCorso = false;
+const escNome = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+// solo le etichette inquadrate, scartando quelle che si sovrapporrebbero: località dal loro zoom, vie da zoom 16
+function disegnaNomi() {
+  nomiLayer.clearLayers();
+  if (!nomiDati || !map.hasLayer(nomiLayer)) return;
+  const z = map.getZoom(), b = map.getBounds().pad(0.1), presi = [];
+  const libero = (r) => {
+    if (presi.some(q => r.x0 < q.x1 && r.x1 > q.x0 && r.y0 < q.y1 && r.y1 > q.y0)) return false;
+    presi.push(r); return true;
+  };
+  const metti = (l, html) => nomiLayer.addLayer(L.marker([l.lat, l.lon], { interactive: false, keyboard: false,
+    icon: L.divIcon({ className: 'nome-osm', iconSize: [0, 0], html }) }));
+  nomiDati.luoghi.forEach(l => {
+    if (z < l.z || !b.contains([l.lat, l.lon])) return;
+    const p = map.latLngToContainerPoint([l.lat, l.lon]);
+    // piazze: righe di al massimo ~100 px (circa 15 lettere), andando a capo tra le parole
+    const righe = l.p ? Math.ceil(l.n.length * 6.3 / 100) : 1, w = l.p ? Math.min(l.n.length * 6.3, 100) / 2 + 4 : l.n.length * 4 + 4, h = righe * 7 + 3;
+    if (libero({ x0: p.x - w, x1: p.x + w, y0: p.y - h, y1: p.y + h })) metti(l, `<span class="${l.p ? 'piazza' : 'luogo'}">${escNome(l.n)}</span>`);
+  });
+  if (z >= 16) nomiDati.vie.forEach((v, k) => {
+    if (!b.contains([v.lat, v.lon])) return;
+    const c = map.latLngToContainerPoint([v.lat, v.lon]);
+    const tratto = nomiLungo(v.g.map(q => map.latLngToContainerPoint(q)), v.n.length * 6.3 + 4);
+    if (!tratto) return;
+    const xs = tratto.map(q => q.x), ys = tratto.map(q => q.y);
+    if (!libero({ x0: Math.min(...xs) - 6, x1: Math.max(...xs) + 6, y0: Math.min(...ys) - 8, y1: Math.max(...ys) + 8 })) return;
+    const d = 'M' + tratto.map(q => `${(q.x - c.x).toFixed(1)},${(q.y - c.y).toFixed(1)}`).join('L');
+    metti(v, `<svg class="via" width="1" height="1"><path id="nv${k}" d="${d}" fill="none"/><text dy="4"><textPath href="#nv${k}" startOffset="50%" text-anchor="middle">${escNome(v.n)}</textPath></text></svg>`);
+  });
+}
+// dati salvati per 7 giorni (~150 KB); scaduti si usano lo stesso finché non arrivano i nuovi
+async function caricaNomi(overpass) {
+  if (nomiDati) { disegnaNomi(); return; }
+  let c = null; try { c = JSON.parse(localStorage.getItem('nomiOsm4')); } catch (e) {}
+  if (c?.d) { nomiDati = c.d; disegnaNomi(); if (Date.now() - c.ts < 7 * 864e5) return; }
+  if (nomiInCorso) return;
+  nomiInCorso = true;
+  try {
+    const d = nomiDaOsm((await overpass(NOMI_QUERY)).elements || []);
+    if (!d.vie.length) throw new Error('risposta vuota');
+    nomiDati = d; disegnaNomi();
+    try { localStorage.setItem('nomiOsm4', JSON.stringify({ ts: Date.now(), d })); } catch (e) {}
+  } catch (e) { console.warn('Nomi OSM non caricati:', e); }
+  finally { nomiInCorso = false; }
+}
+// sfondo del menu livelli: le tile vanno sotto a tutti gli altri livelli (radar compreso); mista = satellite + nomi OSM
+const NOMI_ATTR = '<a href="https://www.openstreetmap.org/copyright" target="_blank">© OpenStreetMap</a>';
+function setBaseMap(tipo) {
+  try { localStorage.setItem('baseMap', tipo); } catch (e) {}
+  const sat = tipo === 'satellite' || tipo === 'mista';
+  map.removeLayer(sat ? baseStradale : baseSatellite);
+  (sat ? baseSatellite : baseStradale).addTo(map).bringToBack();
+  map.attributionControl.removeAttribution(NOMI_ATTR);
+  if (tipo === 'mista') {
+    nomiLayer.addTo(map); map.attributionControl.addAttribution(NOMI_ATTR);
+    setTimeout(() => caricaNomi(overpassFetch)); // dopo: overpassFetch usa costanti dichiarate più avanti
+  } else map.removeLayer(nomiLayer);
+}
+const baseMapTipo = (() => {
+  try {
+    const t = localStorage.getItem('baseMap') || (localStorage.getItem('baseMapSat') === '1' ? 'satellite' : 'stradale');
+    return ['stradale', 'satellite', 'mista'].includes(t) ? t : 'stradale';
+  } catch (e) { return 'stradale'; }
+})();
+map.on('moveend', disegnaNomi);
+map.on('click', () => nascondiFlusso()); // un tocco sulla mappa toglie monte/valle
+if (baseMapTipo !== 'stradale') setBaseMap(baseMapTipo);
 
 // ── LAYER GROUPS ──────────────────────────────────────────────────────────────
 const waterwayLayerGroup = L.layerGroup().addTo(map);
+const flussoLayerGroup = L.layerGroup().addTo(map); // monte/valle del corso d'acqua toccato
+const flussoBarra = L.DomUtil.create('div', 'flusso-barra', map.getContainer());
+L.DomEvent.disableClickPropagation(flussoBarra);
+function nascondiFlusso() { flussoLayerGroup.clearLayers(); flussoBarra.classList.remove('on'); }
 const closureAlertLayerGroup = L.layerGroup().addTo(map);
 let closureAlertsVisible = true;
 let cpaLayers = {};
@@ -3475,8 +3623,11 @@ const WATERWAY_STYLES = {
 };
 
 function waterwayStyle(feature) {
-  const type = feature.properties?.tags?.waterway || feature.properties?.waterway || 'default';
-  return WATERWAY_STYLES[type] || WATERWAY_STYLES.default;
+  const tags = feature.properties?.tags || feature.properties || {};
+  const style = WATERWAY_STYLES[tags.waterway] || WATERWAY_STYLES.default;
+  // interrato (tunnel=culvert ecc.) o sotto un ponte (_ponte, calcolato all'arrivo dei dati): tratteggio fitto
+  const sotto = (tags.tunnel && tags.tunnel !== 'no') || tags.covered === 'yes' || parseFloat(tags.layer) < 0 || tags._ponte;
+  return sotto ? { ...style, dashArray: '6 2', lineCap: 'butt' } : style;
 }
 
 // ── OSM CACHE (IndexedDB, TTL 7gg, con fallback localStorage) ───────────────
@@ -3657,11 +3808,33 @@ const chiusaIcon = L.divIcon({
 const scalaChiuse = () => map.getContainer().style.setProperty('--chiusa-k', Math.min(1, Math.max(0.4, (map.getZoom() - 10) / 6)).toFixed(2));
 map.on('zoomend', scalaChiuse); scalaChiuse();
 
+// Evidenzia da dove arriva (verde) e dove va (magenta) l'acqua del tratto i
+function mostraFlusso(linee, i, nome, aree) {
+  flussoLayerGroup.clearLayers();
+  const { monte, valle, areeMonte, areeValle } = flussoAcqua(linee, i, aree);
+  const area = (n, color) => L.polygon(aree[n].map(p => [p[1], p[0]]), { color, weight: 2, fillOpacity: 0.25, interactive: false }).addTo(flussoLayerGroup);
+  areeMonte.forEach(n => areeValle.has(n) || area(n, '#16a34a'));
+  areeValle.forEach(n => area(n, '#db2777'));
+  const disegna = (c, color) => L.polyline(c.map(p => [p[1], p[0]]), { color, weight: 5, opacity: 0.9, interactive: false }).addTo(flussoLayerGroup);
+  monte.forEach((q, j) => disegna(linee[j].slice(0, q + 1), '#16a34a'));
+  valle.forEach((q, j) => disegna(linee[j].slice(q), '#db2777'));
+  disegna(linee[i], '#111827');
+  flussoBarra.innerHTML = '<b></b><span><i style="background:#16a34a"></i>monte</span><span><i style="background:#db2777"></i>valle</span><button type="button" aria-label="Nascondi monte e valle">×</button>';
+  flussoBarra.querySelector('b').textContent = nome;
+  flussoBarra.querySelector('button').onclick = nascondiFlusso;
+  flussoBarra.classList.add('on');
+  map.closePopup();
+}
+
 function renderWaterwayGeoJSON(geojson) {
   waterwayLayerGroup.clearLayers();
+  nascondiFlusso();
+  const linee = geojson.features.filter(f => f.geometry?.type === 'LineString');
+  const coordLinee = linee.map(f => f.geometry.coordinates);
+  const aree = geojson.features.filter(f => f.properties?.tags?.natural === 'water' && f.geometry?.type === 'Polygon').map(f => f.geometry.coordinates[0]);
 
   L.geoJSON(geojson, {
-    filter: f => f.geometry?.type !== 'MultiPoint',
+    filter: f => f.geometry?.type !== 'MultiPoint' && !(f.properties?.tags?.natural === 'water' && !f.properties.tags.waterway),
     // chiuse: pallino piccolo, volutamente più discreto di stazioni ARPAV e sede PC
     pointToLayer: (f, latlng) => L.marker(latlng, { icon: chiusaIcon }),
 
@@ -3693,7 +3866,19 @@ function renderWaterwayGeoJSON(geojson) {
           interactive: true
         });
 
-        hitLayer.bindPopup(popupText);
+        const i = linee.indexOf(feature);
+        hitLayer.bindPopup(() => {
+          const box = document.createElement('div');
+          box.className = 'flusso';
+          box.innerHTML = `<b></b>
+            <button type="button"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 20V4M4 7l3-3 3 3M17 4v16M14 17l3 3 3-3"/></svg>Percorso dell'acqua</button>`;
+          box.querySelector('b').textContent = popupText;
+          box.querySelector('button').onclick = (e) => {
+            L.DomEvent.stop(e); // il clic non deve arrivare alla mappa, che toglierebbe subito monte/valle
+            mostraFlusso(coordLinee, i, popupText, aree);
+          };
+          return box;
+        });
         hitLayer.on('click', (e) => hitLayer.openPopup(e.latlng));
 
         layer.setStyle({
@@ -3827,6 +4012,9 @@ function buildOverpassWaterwayQuery(useArea = true) {
 (
   way["waterway"~"^(river|stream|canal|drain|ditch)$"]${areaFilter};
   node["waterway"~"^(lock_gate|sluice_gate)$"]${areaFilter};
+  way["natural"="water"]["water"!~"^(river|stream|canal|ditch|drain)$"]${areaFilter};
+  way["bridge"]["bridge"!="no"]["highway"]${areaFilter};
+  way["bridge"]["bridge"!="no"]["railway"]${areaFilter};
 );
 out geom qt;`;
 }
@@ -3848,9 +4036,99 @@ function buildOverpassCPAQuery(useArea = true) {
 out geom qt;`;
 }
 
+// Incrocio dei segmenti p-q e r-s (in metri): frazione lungo p-q, o null.
+function incrocioSegmenti(p, q, r, s) {
+  const d = (q[0] - p[0]) * (s[1] - r[1]) - (q[1] - p[1]) * (s[0] - r[0]);
+  if (!d) return null;
+  const t = ((r[0] - p[0]) * (s[1] - r[1]) - (r[1] - p[1]) * (s[0] - r[0])) / d;
+  const u = ((r[0] - p[0]) * (q[1] - p[1]) - (r[1] - p[1]) * (q[0] - p[0])) / d;
+  return t >= 0 && t <= 1 && u >= 0 && u <= 1 ? t : null;
+}
+
+// Pezzi di un corso d'acqua ([[lon,lat],...]): sotto i ponti (±7 m dall'incrocio con una strada o
+// ferrovia su ponte, la larghezza della strada) ponte=true, il resto no. OSM segna il ponte solo sulla strada.
+// Tratti a monte e a valle della linea i. In OSM una via d'acqua è disegnata nel verso della corrente.
+// Risultato: Map linea -> indice del punto di confluenza; a valle conta la linea da lì in poi, a monte fino a lì.
+// aree: anelli natural=water; chi vi finisce dentro (o sul bordo) prosegue in chi ne esce.
+// shortcut: solo la rete scaricata (comune e dintorni) e verso come in OSM; vie disegnate al contrario sbagliano.
+function flussoAcqua(linee, i, aree = []) {
+  const k = p => p[0] + ',' + p[1], punti = new Map(); // punto -> [[linea, indice], ...]
+  linee.forEach((c, j) => c.forEach((p, q) => { const s = k(p); if (!punti.has(s)) punti.set(s, []); punti.get(s).push([j, q]); }));
+  const fine = j => linee[j].length - 1;
+  const box = aree.map(a => [Math.min(...a.map(p => p[0])), Math.max(...a.map(p => p[0])), Math.min(...a.map(p => p[1])), Math.max(...a.map(p => p[1]))]);
+  const dentro = (p, a) => {
+    let d = false;
+    for (let x = 0, y = a.length - 1; x < a.length; y = x++) {
+      if (a[x][0] === p[0] && a[x][1] === p[1]) return true; // nodo in comune col bordo
+      if ((a[x][1] > p[1]) !== (a[y][1] > p[1]) && p[0] < (a[y][0] - a[x][0]) * (p[1] - a[x][1]) / (a[y][1] - a[x][1]) + a[x][0]) d = !d;
+    }
+    return d;
+  };
+  const in_ = p => aree.length === 0 ? [] : aree.map((a, n) => n).filter(n => p[0] >= box[n][0] && p[0] <= box[n][1] && p[1] >= box[n][2] && p[1] <= box[n][3] && dentro(p, aree[n]));
+  const inizioIn = linee.map(c => in_(c[0])), fineIn = linee.map(c => in_(c[c.length - 1]));
+  const escono = aree.map(() => []), entrano = aree.map(() => []);
+  linee.forEach((_, m) => { inizioIn[m].forEach(a => escono[a].push(m)); fineIn[m].forEach(a => entrano[a].push(m)); });
+  const valle = new Map([[i, 0]]), monte = new Map([[i, fine(i)]]), areeValle = new Set(), areeMonte = new Set();
+  // a valle: dai punti dopo l'ingresso, le linee che lì iniziano (derivazioni, prosecuzioni);
+  // dalla fine, anche quelle in cui si sfocia a metà e quelle che escono dall'area d'acqua in cui si finisce.
+  // Il punto d'ingresso è escluso: lì partono rami fratelli.
+  for (const coda = [i]; coda.length;) {
+    const j = coda.pop(), q0 = valle.get(j), su = (m, s) => { if (m !== j && !(valle.get(m) <= s)) { valle.set(m, s); coda.push(m); } };
+    for (let r = q0 + 1; r <= fine(j); r++) for (const [m, s] of punti.get(k(linee[j][r]))) if (s === 0 || (r === fine(j) && s < fine(m))) su(m, s);
+    for (const a of fineIn[j]) { areeValle.add(a); escono[a].forEach(m => su(m, 0)); }
+  }
+  // a monte: simmetrico (linee che finiscono qui; dall'inizio, quella da cui ci si stacca a metà e chi entra nell'area)
+  for (const coda = [i]; coda.length;) {
+    const j = coda.pop(), q0 = monte.get(j), su = (m, s) => { if (m !== j && !(monte.get(m) >= s)) { monte.set(m, s); coda.push(m); } };
+    for (let r = 0; r < q0; r++) for (const [m, s] of punti.get(k(linee[j][r]))) if (s === fine(m) || (r === 0 && s > 0)) su(m, s);
+    for (const a of inizioIn[j]) { areeMonte.add(a); entrano[a].forEach(m => su(m, fine(m))); }
+  }
+  valle.delete(i); monte.delete(i);
+  return { monte, valle, areeMonte, areeValle };
+}
+
+function spezzaSottoPonti(coords, ponti) {
+  const KX = Math.cos(45.67 * Math.PI / 180) * 111320, KY = 111320, xy = (c) => [c[0] * KX, c[1] * KY];
+  const cum = [0];
+  for (let i = 1; i < coords.length; i++) { const a = xy(coords[i - 1]), b = xy(coords[i]); cum.push(cum[i - 1] + Math.hypot(b[0] - a[0], b[1] - a[1])); }
+  const L = cum[cum.length - 1], tagli = [];
+  for (let i = 1; i < coords.length; i++) {
+    const a = coords[i - 1], b = coords[i];
+    for (const p of ponti) {
+      if (p.w > Math.max(a[0], b[0]) || p.e < Math.min(a[0], b[0]) || p.s > Math.max(a[1], b[1]) || p.n < Math.min(a[1], b[1])) continue;
+      for (let j = 1; j < p.c.length; j++) {
+        const t = incrocioSegmenti(xy(a), xy(b), xy(p.c[j - 1]), xy(p.c[j]));
+        if (t != null) tagli.push(cum[i - 1] + t * (cum[i] - cum[i - 1]));
+      }
+    }
+  }
+  if (!tagli.length) return [{ coords, ponte: false }];
+  const iv = [];
+  tagli.sort((x, y) => x - y).forEach(d => {
+    const a = Math.max(0, d - 7), b = Math.min(L, d + 7);
+    if (iv.length && a <= iv[iv.length - 1][1]) iv[iv.length - 1][1] = b; else iv.push([a, b]);
+  });
+  const at = (d) => {
+    let i = 1; while (i < coords.length - 1 && cum[i] < d) i++;
+    const t = (d - cum[i - 1]) / ((cum[i] - cum[i - 1]) || 1);
+    return [coords[i - 1][0] + (coords[i][0] - coords[i - 1][0]) * t, coords[i - 1][1] + (coords[i][1] - coords[i - 1][1]) * t];
+  };
+  const pezzo = (a, b) => [at(a), ...coords.filter((_, i) => cum[i] > a && cum[i] < b), at(b)];
+  const out = []; let prima = 0;
+  iv.forEach(([a, b]) => { if (a > prima) out.push({ coords: pezzo(prima, a), ponte: false }); out.push({ coords: pezzo(a, b), ponte: true }); prima = b; });
+  if (prima < L) out.push({ coords: pezzo(prima, L), ponte: false });
+  return out;
+}
+
 function buildFeatureCollectionFromWays(elements, featureType) {
   const features = [];
   const acceptedWaterways = new Set(['river', 'stream', 'canal', 'drain', 'ditch']);
+  const ponti = featureType !== 'waterway' ? [] : elements
+    .filter(el => el.type === 'way' && el.tags?.bridge && el.tags.bridge !== 'no' && el.geometry?.length > 1)
+    .map(el => {
+      const c = el.geometry.map(p => [p.lon, p.lat]);
+      return { c, w: Math.min(...c.map(q => q[0])), e: Math.max(...c.map(q => q[0])), s: Math.min(...c.map(q => q[1])), n: Math.max(...c.map(q => q[1])) };
+    });
 
   elements.forEach(el => {
     if (featureType === 'waterway' && el.type === 'node' && el.tags?.waterway) {
@@ -3860,7 +4138,8 @@ function buildFeatureCollectionFromWays(elements, featureType) {
     if (el.type !== 'way' || !Array.isArray(el.geometry) || el.geometry.length < 2) return;
     const tags = el.tags || {};
 
-    if (featureType === 'waterway' && !acceptedWaterways.has(tags.waterway)) return;
+    // natural=water (laghetti, fossato, casse): non disegnate, servono a collegare chi entra e chi esce
+    if (featureType === 'waterway' && !acceptedWaterways.has(tags.waterway) && tags.natural !== 'water') return;
     if (featureType === 'cpa') {
       const isCPA =
         tags.emergency === 'waiting_area' ||
@@ -3878,6 +4157,16 @@ function buildFeatureCollectionFromWays(elements, featureType) {
       coordinates.length >= 4 &&
       coordinates[0][0] === coordinates[coordinates.length - 1][0] &&
       coordinates[0][1] === coordinates[coordinates.length - 1][1];
+
+    if (featureType === 'waterway' && tags.natural === 'water' && !acceptedWaterways.has(tags.waterway) && !isPolygon) return;
+    if (featureType === 'waterway' && !isPolygon) {
+      // i tratti già interrati restano interi: sono comunque tratteggiati
+      const sotto = (tags.tunnel && tags.tunnel !== 'no') || tags.covered === 'yes' || parseFloat(tags.layer) < 0;
+      (sotto ? [{ coords: coordinates, ponte: false }] : spezzaSottoPonti(coordinates, ponti)).forEach(({ coords, ponte }) => features.push({
+        type: 'Feature', properties: { id: el.id, tags: ponte ? { ...tags, _ponte: 1 } : tags }, geometry: { type: 'LineString', coordinates: coords }
+      }));
+      return;
+    }
 
     features.push({
       type: 'Feature',
@@ -4004,7 +4293,7 @@ function reportClosuresCache(patch) {
 // dato di cache "pronto" anche se in questa sessione non è ancora stato
 // toccato (es. cache salvata l'ultima volta che l'app era aperta).
 async function refreshCacheReadyState() {
-  const [w, c] = await Promise.all([osmCacheGetStale('waterways2'), osmCacheGetStale('cpa')]);
+  const [w, c] = await Promise.all([osmCacheGetStale('waterways4'), osmCacheGetStale('cpa')]);
   if (w && !osmCacheState.waterway?.ready) osmCacheState.waterway = { ...osmCacheState.waterway, ready: true };
   if (c && !osmCacheState.cpa?.ready) osmCacheState.cpa = { ...osmCacheState.cpa, ready: true };
   if (readAllertaCache() && !allertaCacheState.ready) allertaCacheState = { ...allertaCacheState, ready: true };
@@ -4113,7 +4402,7 @@ async function loadOSMData(forceRefresh = false) {
     // (percorso più comune di tutti, visto il TTL di 7gg) il pannello
     // mostrava sempre "R" a prescindere da quanto la rete fosse disponibile,
     // perché la rete non veniva proprio interpellata.
-    const cachedW = forceRefresh ? null : await osmCacheGet('waterways2');
+    const cachedW = forceRefresh ? null : await osmCacheGet('waterways4');
     const cachedC = forceRefresh ? null : await osmCacheGet('cpa');
     if (cachedW) { renderWaterwayGeoJSON(cachedW); reportOsmCache('waterway', { used: true, ready: true }); }
     if (cachedC) { renderCPAGeoJSON(cachedC); reportOsmCache('cpa', { used: true, ready: true }); }
@@ -4145,12 +4434,12 @@ async function loadOSMData(forceRefresh = false) {
         try {
           const waterwayData = await fetchOverpassWithFallback(buildOverpassWaterwayQuery, 'waterway');
           const waterwayFeatures = buildFeatureCollectionFromWays(waterwayData.elements || [], 'waterway');
-          const saved = await osmCacheSet('waterways2', waterwayFeatures);
+          const saved = await osmCacheSet('waterways4', waterwayFeatures);
           renderWaterwayGeoJSON(waterwayFeatures);
           reportOsmCache('waterway', { used: false, ready: saved });
         } catch (err) {
           console.error('Errore caricamento dati OSM (fiumi):', err);
-          const stale = await osmCacheGetStale('waterways2');
+          const stale = await osmCacheGetStale('waterways4');
           if (stale) { renderWaterwayGeoJSON(stale); reportOsmCache('waterway', { used: true, ready: true }); }
         }
       })());
@@ -4250,6 +4539,8 @@ async function triggerOSMRefresh({ forceRefresh = false, animate = false } = {})
     localStorage.removeItem('osmcache_cpa'); // legacy cache key
     await osmCacheClear('waterways');
     await osmCacheClear('waterways2');
+    await osmCacheClear('waterways3');
+    await osmCacheClear('waterways4');
     await osmCacheClear('cpa');
   }
 
@@ -4348,7 +4639,7 @@ function toggleCPA(type) {
 
 function toggleWaterways(visible) {
   if (visible) map.addLayer(waterwayLayerGroup);
-  else map.removeLayer(waterwayLayerGroup);
+  else { map.removeLayer(waterwayLayerGroup); nascondiFlusso(); }
 }
 
 // Funzione per aprire/chiudere il menu
@@ -4690,12 +4981,16 @@ const LayerSwitcher = L.Control.extend({
         <div class="layer-control-section-title first">Sfondo</div>
         <div class="layer-control-items">
           <label class="layer-control-item">
-            <input type="radio" name="base-map" ${baseMapSat ? '' : 'checked'} onchange="setBaseMap(false)">
-            Mappa
+            <input type="radio" name="base-map" ${baseMapTipo === 'stradale' ? 'checked' : ''} onchange="setBaseMap('stradale')">
+            Stradale
           </label>
           <label class="layer-control-item">
-            <input type="radio" name="base-map" ${baseMapSat ? 'checked' : ''} onchange="setBaseMap(true)">
+            <input type="radio" name="base-map" ${baseMapTipo === 'satellite' ? 'checked' : ''} onchange="setBaseMap('satellite')">
             Satellite
+          </label>
+          <label class="layer-control-item">
+            <input type="radio" name="base-map" ${baseMapTipo === 'mista' ? 'checked' : ''} onchange="setBaseMap('mista')">
+            Mista
           </label>
         </div>
 

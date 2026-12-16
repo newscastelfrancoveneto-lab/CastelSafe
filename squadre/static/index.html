@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#8d021f">
 <!-- da cambiare a ogni pubblicazione: è il numero che fa comparire «Nuova versione» nelle pagine già aperte -->
-<meta name="versione" content="2026-12-16-15">
+<meta name="versione" content="2026-12-16-17">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>CastelSafe - Gestione emergenze</title>
@@ -112,6 +112,10 @@
     color: var(--text-main); display: flex; align-items: center; justify-content: center; cursor: pointer; transition: background .2s, color .2s; }
   .leaflet-container .map-btn:hover { background: #f8fafc; color: var(--primary); }
   .leaflet-container .map-btn[aria-pressed=true] { background: var(--primary); color: #fff; }
+  .nome-osm .luogo { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; pointer-events: none; color: #fff; font: 700 13px/1.2 system-ui, -apple-system, 'Segoe UI', sans-serif; letter-spacing: .02em; text-shadow: 0 0 3px #000, 0 0 2px #000, 0 0 1px #000; }
+  .nome-osm .piazza { position: absolute; transform: translate(-50%, -50%); width: max-content; max-width: 100px; text-align: center; pointer-events: none; color: #fff; font: 600 11px/1.25 system-ui, -apple-system, 'Segoe UI', sans-serif; text-shadow: 0 0 3px #000, 0 0 2px #000, 0 0 1px #000; }
+  .nome-osm svg.via { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+  .nome-osm svg.via text { fill: #fff; stroke: rgba(0,0,0,.85); stroke-width: 3px; stroke-linejoin: round; paint-order: stroke; font: 600 11px system-ui, -apple-system, 'Segoe UI', sans-serif; }
   .leaflet-container .map-btn:disabled { opacity: .5; }
   .user-location-icon { position: relative; pointer-events: none; }
   .user-location-dot { position: absolute; top: 50%; left: 50%; width: 14px; height: 14px; border-radius: 50%; background: #2563eb; border: 2.5px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.35); transform: translate(-50%, -50%); }
@@ -444,6 +448,131 @@ const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const lines = (v) => String(v || '').split('\n').map((x) => x.trim()).filter(Boolean);
 
+// ── NOMI DI VIE E LOCALITÀ (sfondo "mista") ──────────────────────────────────
+// Da OSM: per ogni via un'etichetta ogni ~200 m, col tratto di strada (±150 m) lungo cui scriverla;
+// le località dritte, ognuna dal suo zoom. Disegnati sopra il satellite, solo nella zona del comune.
+const NOMI_QUERY = '[out:json][timeout:40][bbox:45.6230,11.8730,45.7020,12.0020];(way["highway"]["highway"!~"^(proposed|construction|planned|abandoned|disused|razed)$"]["name"];node["place"]["name"];);out geom qt;';
+const NOMI_NO_STRADA = /^(proposed|construction|planned|abandoned|disused|razed)$/; // strade che non ci sono (ancora o più)
+const NOMI_PIAZZA = /^(piazza|piazzale|piazzetta|largo|campo)\b/i; // nome al centro, dritto, su più righe
+const NOMI_ZOOM_LUOGO = { city: 11, town: 11, village: 12, suburb: 13, hamlet: 14, quarter: 14, neighbourhood: 15, locality: 15, isolated_dwelling: 16 };
+function nomiDaOsm(elements) {
+  const M = 111320, K = Math.cos(45.67 * Math.PI / 180), vie = [], visti = new Map();
+  const r6 = (x) => +x.toFixed(6);
+  const ways = elements.filter(e => e.type === 'way' && e.tags?.name && !NOMI_NO_STRADA.test(e.tags.highway) && e.geometry?.length > 1).map(e => {
+    const seg = e.geometry.slice(1).map((p, i) => Math.hypot((p.lon - e.geometry[i].lon) * K * M, (p.lat - e.geometry[i].lat) * M));
+    return { e, seg, len: seg.reduce((a, b) => a + b, 0) };
+  }).sort((a, b) => b.len - a.len);
+  const piazze = [];
+  for (const { e, seg, len } of ways) {
+    const chiusa = e.geometry[0].lat === e.geometry.at(-1).lat && e.geometry[0].lon === e.geometry.at(-1).lon;
+    if (NOMI_PIAZZA.test(e.tags.name) || (chiusa && e.tags.area === 'yes')) {
+      // i tratti della stessa piazza (stesso nome, a meno di 300 m dal suo riquadro) si sommano nel riquadro
+      const g0 = e.geometry[0];
+      const fuori = (q) => Math.hypot(Math.max(q.s - g0.lat, 0, g0.lat - q.nn) * M, Math.max(q.w - g0.lon, 0, g0.lon - q.e) * K * M);
+      let pz = piazze.find(q => q.n === e.tags.name && fuori(q) < 300);
+      if (!pz) piazze.push(pz = { n: e.tags.name, s: g0.lat, w: g0.lon, nn: g0.lat, e: g0.lon });
+      e.geometry.forEach(q => { pz.s = Math.min(pz.s, q.lat); pz.nn = Math.max(pz.nn, q.lat); pz.w = Math.min(pz.w, q.lon); pz.e = Math.max(pz.e, q.lon); });
+      continue;
+    }
+    if (len < 60) continue;
+    // un nome ogni ~200 m di via, ciascuno col suo tratto di strada (±150 m) lungo cui scriverlo
+    const g = e.geometry, n = e.tags.name, gia = visti.get(n) || [], quanti = Math.max(1, Math.floor(len / 200));
+    const pt = (i, t) => [g[i].lat + (g[i + 1].lat - g[i].lat) * t, g[i].lon + (g[i + 1].lon - g[i].lon) * t];
+    visti.set(n, gia);
+    for (let q = 0; q < quanti; q++) {
+      const mid = (q + 0.5) * len / quanti, da = mid - 150, a = mid + 150;
+      const tratto = []; let s = 0, centro = null;
+      for (let i = 0; i < seg.length; i++) {
+        const s1 = s + seg[i], t = (x) => seg[i] ? (x - s) / seg[i] : 0;
+        if (!centro && s1 >= mid) centro = pt(i, t(mid));
+        if (s1 >= da && s <= a) {
+          if (!tratto.length) tratto.push(pt(i, Math.max(0, t(da))));
+          if (s1 <= a) tratto.push([g[i + 1].lat, g[i + 1].lon]); else { tratto.push(pt(i, t(a))); break; }
+        }
+        s = s1;
+      }
+      if (!centro || gia.some(v => Math.hypot((v.lat - centro[0]) * M, (v.lon - centro[1]) * K * M) < 150)) continue;
+      const v = { n, lat: r6(centro[0]), lon: r6(centro[1]), g: tratto.map(([la, lo]) => [r6(la), r6(lo)]) };
+      gia.push(v); vie.push(v);
+    }
+  }
+  const luoghi = elements.filter(e => e.type === 'node' && e.tags?.name && NOMI_ZOOM_LUOGO[e.tags.place] != null)
+    .map(e => ({ n: e.tags.name, lat: e.lat, lon: e.lon, z: NOMI_ZOOM_LUOGO[e.tags.place] }))
+    .concat(piazze.map(q => ({ n: q.n, lat: r6((q.s + q.nn) / 2), lon: r6((q.w + q.e) / 2), z: 16, p: 1 })))
+    .sort((a, b) => a.z - b.z);
+  return { vie, luoghi };
+}
+// pezzo lungo w (pixel) al centro della linea, da sinistra a destra; null se il nome non ci sta
+function nomiLungo(pts, w) {
+  const cum = [0];
+  for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
+  const L = cum[cum.length - 1];
+  if (L < w + 8) return null;
+  const at = (s) => {
+    let i = 1; while (i < cum.length - 1 && cum[i] < s) i++;
+    const t = (s - cum[i - 1]) / ((cum[i] - cum[i - 1]) || 1);
+    return { x: pts[i - 1].x + (pts[i].x - pts[i - 1].x) * t, y: pts[i - 1].y + (pts[i].y - pts[i - 1].y) * t };
+  };
+  const a = (L - w) / 2, b = (L + w) / 2, out = [at(a)];
+  for (let i = 1; i < pts.length - 1; i++) if (cum[i] > a && cum[i] < b) out.push(pts[i]);
+  out.push(at(b));
+  return out[out.length - 1].x < out[0].x ? out.reverse() : out;
+}
+const nomiLayer = L.layerGroup();
+let nomiDati = null, nomiInCorso = false;
+const escNome = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+// solo le etichette inquadrate, scartando quelle che si sovrapporrebbero: località dal loro zoom, vie da zoom 16
+function disegnaNomi() {
+  nomiLayer.clearLayers();
+  if (!nomiDati || !map.hasLayer(nomiLayer)) return;
+  const z = map.getZoom(), b = map.getBounds().pad(0.1), presi = [];
+  const libero = (r) => {
+    if (presi.some(q => r.x0 < q.x1 && r.x1 > q.x0 && r.y0 < q.y1 && r.y1 > q.y0)) return false;
+    presi.push(r); return true;
+  };
+  const metti = (l, html) => nomiLayer.addLayer(L.marker([l.lat, l.lon], { interactive: false, keyboard: false,
+    icon: L.divIcon({ className: 'nome-osm', iconSize: [0, 0], html }) }));
+  nomiDati.luoghi.forEach(l => {
+    if (z < l.z || !b.contains([l.lat, l.lon])) return;
+    const p = map.latLngToContainerPoint([l.lat, l.lon]);
+    // piazze: righe di al massimo ~100 px (circa 15 lettere), andando a capo tra le parole
+    const righe = l.p ? Math.ceil(l.n.length * 6.3 / 100) : 1, w = l.p ? Math.min(l.n.length * 6.3, 100) / 2 + 4 : l.n.length * 4 + 4, h = righe * 7 + 3;
+    if (libero({ x0: p.x - w, x1: p.x + w, y0: p.y - h, y1: p.y + h })) metti(l, `<span class="${l.p ? 'piazza' : 'luogo'}">${escNome(l.n)}</span>`);
+  });
+  if (z >= 16) nomiDati.vie.forEach((v, k) => {
+    if (!b.contains([v.lat, v.lon])) return;
+    const c = map.latLngToContainerPoint([v.lat, v.lon]);
+    const tratto = nomiLungo(v.g.map(q => map.latLngToContainerPoint(q)), v.n.length * 6.3 + 4);
+    if (!tratto) return;
+    const xs = tratto.map(q => q.x), ys = tratto.map(q => q.y);
+    if (!libero({ x0: Math.min(...xs) - 6, x1: Math.max(...xs) + 6, y0: Math.min(...ys) - 8, y1: Math.max(...ys) + 8 })) return;
+    const d = 'M' + tratto.map(q => `${(q.x - c.x).toFixed(1)},${(q.y - c.y).toFixed(1)}`).join('L');
+    metti(v, `<svg class="via" width="1" height="1"><path id="nv${k}" d="${d}" fill="none"/><text dy="4"><textPath href="#nv${k}" startOffset="50%" text-anchor="middle">${escNome(v.n)}</textPath></text></svg>`);
+  });
+}
+// dati salvati per 7 giorni (~150 KB); scaduti si usano lo stesso finché non arrivano i nuovi
+async function caricaNomi(overpass) {
+  if (nomiDati) { disegnaNomi(); return; }
+  let c = null; try { c = JSON.parse(localStorage.getItem('nomiOsm4')); } catch (e) {}
+  if (c?.d) { nomiDati = c.d; disegnaNomi(); if (Date.now() - c.ts < 7 * 864e5) return; }
+  if (nomiInCorso) return;
+  nomiInCorso = true;
+  try {
+    const d = nomiDaOsm((await overpass(NOMI_QUERY)).elements || []);
+    if (!d.vie.length) throw new Error('risposta vuota');
+    nomiDati = d; disegnaNomi();
+    try { localStorage.setItem('nomiOsm4', JSON.stringify({ ts: Date.now(), d })); } catch (e) {}
+  } catch (e) { console.warn('Nomi OSM non caricati:', e); }
+  finally { nomiInCorso = false; }
+}
+// prima il proxy del server (stessa macchina di questa pagina), poi due mirror pubblici
+async function overpassNomi(query) {
+  for (const u of ['https://andrea.tail04be23.ts.net/api/overpass', 'https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter']) {
+    try { const r = await fetch(u, { method: 'POST', body: new URLSearchParams({ data: query }), signal: AbortSignal.timeout(45000) }); if (r.ok) return await r.json(); } catch (e) {}
+  }
+  throw new Error('Overpass non raggiungibile');
+}
+
 // Icone SVG a tratto 24x24, stesso stile della web app CastelSafe
 const ICON_SVG = {
   // interfaccia
@@ -712,10 +841,21 @@ async function start() {
   if (!map) {
     map = L.map('map', { zoomControl: false }).setView([45.6717, 11.9272], 14);
     map.on('zoomend', () => { if (state) renderMarkers(); }); // le rotte affiancate si misurano in pixel: si ridisegnano allo zoom
+    map.on('moveend', disegnaNomi);
     const stradale = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap', maxZoom: 19 }).addTo(map);
     const satellite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { attribution: 'Immagini © Esri', maxZoom: 19 });
-    let sat = localStorage.getItem('squadre-satellite') === '1';
-    const applicaSat = () => { (sat ? satellite : stradale).addTo(map); map.removeLayer(sat ? stradale : satellite); document.querySelector('.map-btn[title="Vista satellitare"]')?.setAttribute('aria-pressed', sat); };
+    const SFONDI = { stradale: 'Stradale', satellite: 'Satellite', mista: 'Mista' };
+    let sfondo = localStorage.getItem('squadre-sfondo') || (localStorage.getItem('squadre-satellite') === '1' ? 'satellite' : 'stradale');
+    if (!SFONDI[sfondo]) sfondo = 'stradale';
+    const applicaSat = () => {
+      // mista = satellite con i nomi di vie e località disegnati dai dati OSM
+      [stradale, satellite, nomiLayer].forEach((l) => map.removeLayer(l));
+      map.attributionControl.removeAttribution('© OpenStreetMap');
+      (sfondo === 'stradale' ? [stradale] : sfondo === 'satellite' ? [satellite] : [satellite, nomiLayer]).forEach((l) => l.addTo(map));
+      if (sfondo === 'mista') { map.attributionControl.addAttribution('© OpenStreetMap'); caricaNomi(overpassNomi); }
+      const b = document.querySelector('.map-btn[title^="Sfondo"]');
+      if (b) { b.title = `Sfondo: ${SFONDI[sfondo]} (tocca per cambiare)`; b.setAttribute('aria-label', b.title); b.setAttribute('aria-pressed', sfondo !== 'stradale'); }
+    };
     markers.addTo(map);
     map.on('click', onMapClick);
     map.on('popupopen', () => { popupAperto = true; }).on('popupclose', () => { popupAperto = false; });
@@ -725,7 +865,7 @@ async function start() {
       const SVG = (d) => `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
       [['Ingrandisci', SVG('<path d="M12 5v14M5 12h14"/>'), () => map.zoomIn()],
        ['Rimpicciolisci', SVG('<path d="M5 12h14"/>'), () => map.zoomOut()],
-       ['Vista satellitare', SVG('<path d="M12 2 2 7l10 5 10-5-10-5z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/>'), () => { sat = !sat; localStorage.setItem('squadre-satellite', sat ? '1' : '0'); applicaSat(); }],
+       ['Sfondo', SVG('<path d="M12 2 2 7l10 5 10-5-10-5z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/>'), () => { sfondo = { stradale: 'satellite', satellite: 'mista', mista: 'stradale' }[sfondo]; localStorage.setItem('squadre-sfondo', sfondo); applicaSat(); toast(`Mappa: ${SFONDI[sfondo].toLowerCase()}`); }],
        ['La mia posizione', SVG('<circle cx="12" cy="12" r="3" fill="currentColor"/><circle cx="12" cy="12" r="8"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/>'), (b) => { b.disabled = true; map.locate({ setView: true, maxZoom: 16 }); }],
       ].forEach(([label, svg, fn]) => {
         const b = L.DomUtil.create('button', 'map-btn', box);
@@ -737,7 +877,7 @@ async function start() {
     } });
     new Comandi({ position: 'topright' }).addTo(map);
     let io = null;
-    if (sat) applicaSat();
+    applicaSat();
     const fineLocate = () => { const b = document.querySelector('.map-btn[title="La mia posizione"]'); if (b) b.disabled = false; };
     map.on('locationfound', (e) => {
       fineLocate();
