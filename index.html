@@ -3645,14 +3645,25 @@ async function osmCacheClear(key) {
   try { localStorage.removeItem(cacheKey); } catch(e) {}
 }
 
+const chiusaIcon = L.divIcon({
+  className: '',
+  html: `<div style="transform:scale(var(--chiusa-k,1));width:18px;height:18px;border-radius:50%;background:#fff;border:2px solid #2563eb;box-sizing:border-box;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 3px rgba(0,0,0,.35);">
+    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3v18M19 3v18M5 8h14v7H5"/></svg>
+  </div>`,
+  iconSize: [18, 18], iconAnchor: [9, 9], popupAnchor: [0, -10]
+});
+
+// il pallino delle chiuse si rimpicciolisce allontanandosi: pieno da zoom 16, 40% da zoom 12 in giù
+const scalaChiuse = () => map.getContainer().style.setProperty('--chiusa-k', Math.min(1, Math.max(0.4, (map.getZoom() - 10) / 6)).toFixed(2));
+map.on('zoomend', scalaChiuse); scalaChiuse();
+
 function renderWaterwayGeoJSON(geojson) {
   waterwayLayerGroup.clearLayers();
 
   L.geoJSON(geojson, {
-    filter: f => {
-      const gt = f.geometry?.type;
-      return gt !== 'Point' && gt !== 'MultiPoint';
-    },
+    filter: f => f.geometry?.type !== 'MultiPoint',
+    // chiuse: pallino piccolo, volutamente più discreto di stazioni ARPAV e sede PC
+    pointToLayer: (f, latlng) => L.marker(latlng, { icon: chiusaIcon }),
 
     onEachFeature: (feature, layer) => {
       const tags = feature.properties?.tags || feature.properties || {};
@@ -3666,6 +3677,11 @@ function renderWaterwayGeoJSON(geojson) {
         ditch: 'Fosso'
       };
 
+      if (layer instanceof L.Marker) {
+        layer.bindPopup(name ? `Chiusa · ${name}` : 'Chiusa');
+        waterwayLayerGroup.addLayer(layer);
+        return;
+      }
       const popupText = name || labelMap[type] || 'Corso d’acqua';
       const visualStyle = waterwayStyle(feature);
 
@@ -3810,6 +3826,7 @@ function buildOverpassWaterwayQuery(useArea = true) {
   return `${settings}
 (
   way["waterway"~"^(river|stream|canal|drain|ditch)$"]${areaFilter};
+  node["waterway"~"^(lock_gate|sluice_gate)$"]${areaFilter};
 );
 out geom qt;`;
 }
@@ -3836,6 +3853,10 @@ function buildFeatureCollectionFromWays(elements, featureType) {
   const acceptedWaterways = new Set(['river', 'stream', 'canal', 'drain', 'ditch']);
 
   elements.forEach(el => {
+    if (featureType === 'waterway' && el.type === 'node' && el.tags?.waterway) {
+      features.push({ type: 'Feature', properties: { id: el.id, tags: el.tags }, geometry: { type: 'Point', coordinates: [el.lon, el.lat] } });
+      return;
+    }
     if (el.type !== 'way' || !Array.isArray(el.geometry) || el.geometry.length < 2) return;
     const tags = el.tags || {};
 
@@ -3983,7 +4004,7 @@ function reportClosuresCache(patch) {
 // dato di cache "pronto" anche se in questa sessione non è ancora stato
 // toccato (es. cache salvata l'ultima volta che l'app era aperta).
 async function refreshCacheReadyState() {
-  const [w, c] = await Promise.all([osmCacheGetStale('waterways'), osmCacheGetStale('cpa')]);
+  const [w, c] = await Promise.all([osmCacheGetStale('waterways2'), osmCacheGetStale('cpa')]);
   if (w && !osmCacheState.waterway?.ready) osmCacheState.waterway = { ...osmCacheState.waterway, ready: true };
   if (c && !osmCacheState.cpa?.ready) osmCacheState.cpa = { ...osmCacheState.cpa, ready: true };
   if (readAllertaCache() && !allertaCacheState.ready) allertaCacheState = { ...allertaCacheState, ready: true };
@@ -4092,7 +4113,7 @@ async function loadOSMData(forceRefresh = false) {
     // (percorso più comune di tutti, visto il TTL di 7gg) il pannello
     // mostrava sempre "R" a prescindere da quanto la rete fosse disponibile,
     // perché la rete non veniva proprio interpellata.
-    const cachedW = forceRefresh ? null : await osmCacheGet('waterways');
+    const cachedW = forceRefresh ? null : await osmCacheGet('waterways2');
     const cachedC = forceRefresh ? null : await osmCacheGet('cpa');
     if (cachedW) { renderWaterwayGeoJSON(cachedW); reportOsmCache('waterway', { used: true, ready: true }); }
     if (cachedC) { renderCPAGeoJSON(cachedC); reportOsmCache('cpa', { used: true, ready: true }); }
@@ -4124,12 +4145,12 @@ async function loadOSMData(forceRefresh = false) {
         try {
           const waterwayData = await fetchOverpassWithFallback(buildOverpassWaterwayQuery, 'waterway');
           const waterwayFeatures = buildFeatureCollectionFromWays(waterwayData.elements || [], 'waterway');
-          const saved = await osmCacheSet('waterways', waterwayFeatures);
+          const saved = await osmCacheSet('waterways2', waterwayFeatures);
           renderWaterwayGeoJSON(waterwayFeatures);
           reportOsmCache('waterway', { used: false, ready: saved });
         } catch (err) {
           console.error('Errore caricamento dati OSM (fiumi):', err);
-          const stale = await osmCacheGetStale('waterways');
+          const stale = await osmCacheGetStale('waterways2');
           if (stale) { renderWaterwayGeoJSON(stale); reportOsmCache('waterway', { used: true, ready: true }); }
         }
       })());
@@ -4228,6 +4249,7 @@ async function triggerOSMRefresh({ forceRefresh = false, animate = false } = {})
     localStorage.removeItem('osmcache_waterways'); // legacy cache key
     localStorage.removeItem('osmcache_cpa'); // legacy cache key
     await osmCacheClear('waterways');
+    await osmCacheClear('waterways2');
     await osmCacheClear('cpa');
   }
 
