@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#8d021f">
 <!-- da cambiare a ogni pubblicazione: è il numero che fa comparire «Nuova versione» nelle pagine già aperte -->
-<meta name="versione" content="2026-12-16-17">
+<meta name="versione" content="2026-12-16-18">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>CastelSafe - Gestione emergenze</title>
@@ -451,7 +451,7 @@ const lines = (v) => String(v || '').split('\n').map((x) => x.trim()).filter(Boo
 // ── NOMI DI VIE E LOCALITÀ (sfondo "mista") ──────────────────────────────────
 // Da OSM: per ogni via un'etichetta ogni ~200 m, col tratto di strada (±150 m) lungo cui scriverla;
 // le località dritte, ognuna dal suo zoom. Disegnati sopra il satellite, solo nella zona del comune.
-const NOMI_QUERY = '[out:json][timeout:40][bbox:45.6230,11.8730,45.7020,12.0020];(way["highway"]["highway"!~"^(proposed|construction|planned|abandoned|disused|razed)$"]["name"];node["place"]["name"];);out geom qt;';
+const NOMI_QUERY = '[out:json][timeout:40][bbox:45.6130,11.8670,45.7080,12.0020];(way["highway"]["highway"!~"^(proposed|construction|planned|abandoned|disused|razed)$"]["name"];node["place"]["name"];);out geom qt;';
 const NOMI_NO_STRADA = /^(proposed|construction|planned|abandoned|disused|razed)$/; // strade che non ci sono (ancora o più)
 const NOMI_PIAZZA = /^(piazza|piazzale|piazzetta|largo|campo)\b/i; // nome al centro, dritto, su più righe
 const NOMI_ZOOM_LUOGO = { city: 11, town: 11, village: 12, suburb: 13, hamlet: 14, quarter: 14, neighbourhood: 15, locality: 15, isolated_dwelling: 16 };
@@ -553,7 +553,7 @@ function disegnaNomi() {
 // dati salvati per 7 giorni (~150 KB); scaduti si usano lo stesso finché non arrivano i nuovi
 async function caricaNomi(overpass) {
   if (nomiDati) { disegnaNomi(); return; }
-  let c = null; try { c = JSON.parse(localStorage.getItem('nomiOsm4')); } catch (e) {}
+  let c = null; try { c = JSON.parse(localStorage.getItem('nomiOsm5')); } catch (e) {}
   if (c?.d) { nomiDati = c.d; disegnaNomi(); if (Date.now() - c.ts < 7 * 864e5) return; }
   if (nomiInCorso) return;
   nomiInCorso = true;
@@ -561,7 +561,7 @@ async function caricaNomi(overpass) {
     const d = nomiDaOsm((await overpass(NOMI_QUERY)).elements || []);
     if (!d.vie.length) throw new Error('risposta vuota');
     nomiDati = d; disegnaNomi();
-    try { localStorage.setItem('nomiOsm4', JSON.stringify({ ts: Date.now(), d })); } catch (e) {}
+    try { localStorage.setItem('nomiOsm5', JSON.stringify({ ts: Date.now(), d })); } catch (e) {}
   } catch (e) { console.warn('Nomi OSM non caricati:', e); }
   finally { nomiInCorso = false; }
 }

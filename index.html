@@ -3464,7 +3464,7 @@ const baseSatellite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/s
 // ── NOMI DI VIE E LOCALITÀ (sfondo "mista") ──────────────────────────────────
 // Da OSM: per ogni via un'etichetta ogni ~200 m, col tratto di strada (±150 m) lungo cui scriverla;
 // le località dritte, ognuna dal suo zoom. Disegnati sopra il satellite, solo nella zona del comune.
-const NOMI_QUERY = '[out:json][timeout:40][bbox:45.6230,11.8730,45.7020,12.0020];(way["highway"]["highway"!~"^(proposed|construction|planned|abandoned|disused|razed)$"]["name"];node["place"]["name"];);out geom qt;';
+const NOMI_QUERY = '[out:json][timeout:40][bbox:45.6130,11.8670,45.7080,12.0020];(way["highway"]["highway"!~"^(proposed|construction|planned|abandoned|disused|razed)$"]["name"];node["place"]["name"];);out geom qt;';
 const NOMI_NO_STRADA = /^(proposed|construction|planned|abandoned|disused|razed)$/; // strade che non ci sono (ancora o più)
 const NOMI_PIAZZA = /^(piazza|piazzale|piazzetta|largo|campo)\b/i; // nome al centro, dritto, su più righe
 const NOMI_ZOOM_LUOGO = { city: 11, town: 11, village: 12, suburb: 13, hamlet: 14, quarter: 14, neighbourhood: 15, locality: 15, isolated_dwelling: 16 };
@@ -3566,7 +3566,7 @@ function disegnaNomi() {
 // dati salvati per 7 giorni (~150 KB); scaduti si usano lo stesso finché non arrivano i nuovi
 async function caricaNomi(overpass) {
   if (nomiDati) { disegnaNomi(); return; }
-  let c = null; try { c = JSON.parse(localStorage.getItem('nomiOsm4')); } catch (e) {}
+  let c = null; try { c = JSON.parse(localStorage.getItem('nomiOsm5')); } catch (e) {}
   if (c?.d) { nomiDati = c.d; disegnaNomi(); if (Date.now() - c.ts < 7 * 864e5) return; }
   if (nomiInCorso) return;
   nomiInCorso = true;
@@ -3574,7 +3574,7 @@ async function caricaNomi(overpass) {
     const d = nomiDaOsm((await overpass(NOMI_QUERY)).elements || []);
     if (!d.vie.length) throw new Error('risposta vuota');
     nomiDati = d; disegnaNomi();
-    try { localStorage.setItem('nomiOsm4', JSON.stringify({ ts: Date.now(), d })); } catch (e) {}
+    try { localStorage.setItem('nomiOsm5', JSON.stringify({ ts: Date.now(), d })); } catch (e) {}
   } catch (e) { console.warn('Nomi OSM non caricati:', e); }
   finally { nomiInCorso = false; }
 }
@@ -3993,7 +3993,7 @@ async function overpassFetchViaProxy(body, groupKey) {
 }
 
 
-const CVBBOX = { s: 45.6230, w: 11.8730, n: 45.7020, e: 12.0020 };
+const CVBBOX = { s: 45.6130, w: 11.8670, n: 45.7080, e: 12.0020 }; // copre tutto il comune (rel 45549)
 
 // [bbox:...] è un "setting" globale come [out:json]/[timeout:...]: va nella
 // STESSA prima istruzione, non in una riga/istruzione separata dopo il primo
@@ -4293,7 +4293,7 @@ function reportClosuresCache(patch) {
 // dato di cache "pronto" anche se in questa sessione non è ancora stato
 // toccato (es. cache salvata l'ultima volta che l'app era aperta).
 async function refreshCacheReadyState() {
-  const [w, c] = await Promise.all([osmCacheGetStale('waterways4'), osmCacheGetStale('cpa')]);
+  const [w, c] = await Promise.all([osmCacheGetStale('waterways5'), osmCacheGetStale('cpa')]);
   if (w && !osmCacheState.waterway?.ready) osmCacheState.waterway = { ...osmCacheState.waterway, ready: true };
   if (c && !osmCacheState.cpa?.ready) osmCacheState.cpa = { ...osmCacheState.cpa, ready: true };
   if (readAllertaCache() && !allertaCacheState.ready) allertaCacheState = { ...allertaCacheState, ready: true };
@@ -4402,7 +4402,7 @@ async function loadOSMData(forceRefresh = false) {
     // (percorso più comune di tutti, visto il TTL di 7gg) il pannello
     // mostrava sempre "R" a prescindere da quanto la rete fosse disponibile,
     // perché la rete non veniva proprio interpellata.
-    const cachedW = forceRefresh ? null : await osmCacheGet('waterways4');
+    const cachedW = forceRefresh ? null : await osmCacheGet('waterways5');
     const cachedC = forceRefresh ? null : await osmCacheGet('cpa');
     if (cachedW) { renderWaterwayGeoJSON(cachedW); reportOsmCache('waterway', { used: true, ready: true }); }
     if (cachedC) { renderCPAGeoJSON(cachedC); reportOsmCache('cpa', { used: true, ready: true }); }
@@ -4434,12 +4434,12 @@ async function loadOSMData(forceRefresh = false) {
         try {
           const waterwayData = await fetchOverpassWithFallback(buildOverpassWaterwayQuery, 'waterway');
           const waterwayFeatures = buildFeatureCollectionFromWays(waterwayData.elements || [], 'waterway');
-          const saved = await osmCacheSet('waterways4', waterwayFeatures);
+          const saved = await osmCacheSet('waterways5', waterwayFeatures);
           renderWaterwayGeoJSON(waterwayFeatures);
           reportOsmCache('waterway', { used: false, ready: saved });
         } catch (err) {
           console.error('Errore caricamento dati OSM (fiumi):', err);
-          const stale = await osmCacheGetStale('waterways4');
+          const stale = await osmCacheGetStale('waterways5');
           if (stale) { renderWaterwayGeoJSON(stale); reportOsmCache('waterway', { used: true, ready: true }); }
         }
       })());
@@ -4541,6 +4541,7 @@ async function triggerOSMRefresh({ forceRefresh = false, animate = false } = {})
     await osmCacheClear('waterways2');
     await osmCacheClear('waterways3');
     await osmCacheClear('waterways4');
+    await osmCacheClear('waterways5');
     await osmCacheClear('cpa');
   }
 
