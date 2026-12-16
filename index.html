@@ -1216,7 +1216,7 @@
       padding: 4px 0;
     }
     /* Stile personalizzato per le checkbox */
-    .layer-control-item input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--primary); cursor: pointer; }
+    .layer-control-item input[type="checkbox"], .layer-control-item input[type="radio"] { width: 16px; height: 16px; accent-color: var(--primary); cursor: pointer; }
     .layer-swatch { width: 22px; height: 4px; border-radius: 2px; display: inline-block; flex-shrink: 0; }
     .layer-swatch.area { height: 16px; border-radius: 4px; border: 2px solid; }
     .layer-swatch.alert { height: 16px; border-radius: 4px; border: 2px solid #b91c1c; background: rgba(220,38,38,0.35); }
@@ -3440,10 +3440,19 @@ window.addEventListener('resize', () => map.invalidateSize());
 window.addEventListener('orientationchange', () => map.invalidateSize());
 [150, 500, 1200].forEach(ms => setTimeout(() => map.invalidateSize(), ms));
 
-L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+const baseStradale = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
   attribution: '<a href="https://www.openstreetmap.org/copyright" target="_blank">© OpenStreetMap</a>', 
   maxZoom: 19
 }).addTo(map);
+const baseSatellite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+  attribution: 'Immagini © Esri', maxZoom: 19
+});
+// sfondo del menu livelli: le tile vanno sotto a tutti gli altri livelli
+function setBaseMap(sat) {
+  const [on, off] = sat ? [baseSatellite, baseStradale] : [baseStradale, baseSatellite];
+  if (map.hasLayer(on)) return;
+  map.removeLayer(off); on.addTo(map).bringToBack();
+}
 
 // ── LAYER GROUPS ──────────────────────────────────────────────────────────────
 const waterwayLayerGroup = L.layerGroup().addTo(map);
@@ -4653,7 +4662,19 @@ const LayerSwitcher = L.Control.extend({
       <div class="layer-control-menu">
         <div class="layer-control-header">Livelli Mappa</div>
 
-        <div class="layer-control-section-title first">Idrografia</div>
+        <div class="layer-control-section-title first">Sfondo</div>
+        <div class="layer-control-items">
+          <label class="layer-control-item">
+            <input type="radio" name="base-map" checked onchange="setBaseMap(false)">
+            Mappa
+          </label>
+          <label class="layer-control-item">
+            <input type="radio" name="base-map" onchange="setBaseMap(true)">
+            Satellite
+          </label>
+        </div>
+
+        <div class="layer-control-section-title">Idrografia</div>
         <div class="layer-control-items">
           <label class="layer-control-item">
             <input type="checkbox" id="toggle-waterways" checked onchange="toggleWaterways(this.checked)">
