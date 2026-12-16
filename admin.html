@@ -88,6 +88,9 @@
     .login-card h1{font-size:1.42rem;margin:0 0 7px;letter-spacing:-.02em;font-weight:800;}
     .login-card .sub{font-size:.9rem;color:var(--muted);margin:0 0 22px;line-height:1.5;}
     .field{margin-bottom:15px;}
+    .pw{position:relative;} .pw input{padding-right:48px;}
+    .pw .occhio{position:absolute;right:5px;top:0;bottom:0;margin:auto 0;width:38px;height:38px;padding:0;background:transparent;color:var(--muted-2);border:0;border-radius:999px;}
+    .pw .occhio:hover{background:rgba(141,2,31,.08);color:var(--primary);}
     .login-back-link{display:flex;width:100%;margin-top:12px;text-decoration:none;justify-content:center;align-items:center;padding:11px 16px;box-sizing:border-box;}
 
     /* ---------- admin shell ---------- */
@@ -344,7 +347,7 @@
     </div>
     <div class="field" style="margin-bottom:22px;">
       <label>Password</label>
-      <input id="password" type="password" placeholder="••••••••" autocomplete="current-password" />
+      <div class="pw"><input id="password" type="password" placeholder="••••••••" autocomplete="current-password" /><button type="button" class="occhio" aria-label="Mostra la password" aria-pressed="false"><svg width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
     </div>
     <button class="btn-primary" id="loginBtn" style="width:100%;padding:13px;font-size:1rem;">Accedi al pannello</button>
     <a href="./index.html" class="btn-ghost login-back-link">Torna alla mappa pubblica</a>
@@ -621,6 +624,15 @@
 const SERVER_URL = 'https://andrea.tail04be23.ts.net';
 const CLOSURES_API_URL = 'https://andrea.tail04be23.ts.net/api/closures';
 const AUTH_TOKEN_KEY = 'closure_admin_token';
+// occhio: mostra/nasconde la password
+const OCCHIO = ['<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>',
+  '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24M1 1l22 22"/>'];
+document.querySelectorAll('.occhio').forEach((b) => { b.onclick = () => {
+  const i = b.previousElementSibling, vedi = i.type === 'password';
+  i.type = vedi ? 'text' : 'password';
+  b.setAttribute('aria-pressed', vedi); b.setAttribute('aria-label', vedi ? 'Nascondi la password' : 'Mostra la password');
+  b.querySelector('svg').innerHTML = OCCHIO[+vedi];
+}; });
 const STORAGE_KEY = 'closure_alerts_geojson_v1';
 // overpass.osm.ch escluso: risponde HTTP 200 velocissimo ma con elementi
 // sempre vuoti/dati non aggiornati (istanza rotta), vincendo la gara e

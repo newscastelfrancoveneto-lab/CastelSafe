@@ -316,6 +316,8 @@ def squadra_fields(body, db, old=None):
 
 
 class Handler(SimpleHTTPRequestHandler):
+    timeout = 30  # connessioni ferme (rete persa a metà richiesta) chiuse dopo 30 s
+
     def __init__(self, *a, **kw):
         super().__init__(*a, directory=str(ROOT / "static"), **kw)
 
@@ -343,10 +345,13 @@ class Handler(SimpleHTTPRequestHandler):
         self.wfile.write(body)
 
     def body(self):
-        n = int(self.headers.get("Content-Length") or 0)
-        if n > 200_000:
-            raise ValueError("richiesta troppo grande")
-        return json.loads(self.rfile.read(n) or b"{}")
+        return self._body  # letto in api() prima di prendere LOCK
+
+    def ip(self):
+        ip = self.client_address[0]
+        if ip in ("127.0.0.1", "::1"):  # dietro tailscale serve/funnel tutti arrivano da qui: l'indirizzo vero lo aggiunge il proxy in coda
+            ip = (self.headers.get("X-Forwarded-For") or ip).split(",")[-1].strip()
+        return ip
 
     def session(self, db):
         tok = (self.headers.get("Authorization") or "").removeprefix("Bearer ").strip()
@@ -401,6 +406,11 @@ class Handler(SimpleHTTPRequestHandler):
     def api(self, method):
         parts = self.path.split("?")[0].strip("/").split("/")[1:]  # dopo "api"
         try:
+            # il corpo si legge fuori da LOCK: un telefono con la rete lenta non deve bloccare tutti gli altri
+            n = int(self.headers.get("Content-Length") or 0)
+            if not 0 <= n <= 200_000:
+                raise ValueError("richiesta troppo grande")
+            self._body = json.loads(self.rfile.read(n) or b"{}")
             with LOCK:
                 db = load()
                 code, out, dirty = self.route(method, parts, db)
@@ -412,7 +422,7 @@ class Handler(SimpleHTTPRequestHandler):
 
     def route(self, m, parts, db):
         if parts == ["login"] and m == "POST":
-            ip, t0 = self.client_address[0], now()
+            ip, t0 = self.ip(), now()
             ERRORI[ip] = [x for x in ERRORI.get(ip, []) if t0 - x < FINESTRA]
             if len(ERRORI[ip]) >= MAX_ERRORI:
                 attesa = (FINESTRA - (t0 - ERRORI[ip][0])) // 60 + 1

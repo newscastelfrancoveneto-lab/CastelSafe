@@ -16,10 +16,11 @@ src = Path(__file__).parent
 proc = subprocess.Popen([sys.executable, str(tmp / "server.py")], env={**os.environ, "PORT": str(PORT), "HTTPS_PORT": str(PORT + 1), "COC_PASSWORD": "pw"})
 
 
-def call(method, path, body=None, tok=None):
+def call(method, path, body=None, tok=None, ip=None):
     req = urllib.request.Request(f"http://127.0.0.1:{PORT}/api/{path}", method=method,
                                  data=json.dumps(body).encode() if body is not None else None,
-                                 headers={"Content-Type": "application/json", "Authorization": f"Bearer {tok or ''}"})
+                                 headers={"Content-Type": "application/json", "Authorization": f"Bearer {tok or ''}",
+                                          **({"X-Forwarded-For": ip} if ip else {})})
     try:
         with urllib.request.urlopen(req) as r:
             return r.status, json.loads(r.read())
@@ -169,10 +170,23 @@ try:
     assert r[0] == 200 and (tmp / "data" / "archivio" / r[1]["archivio"]).exists()
     st = call("GET", "stato", tok=coc)[1]
     assert len(st["diario"]) == 1 and not st["messaggi"] and not st["richieste"] and not st["presenze"] and st["squadre"]
+    # un telefono che si ferma a metà richiesta non blocca gli altri
+    import socket
+    fermo = socket.create_connection(("127.0.0.1", PORT))
+    fermo.sendall(b"POST /api/posizione HTTP/1.1\r\nHost: x\r\nContent-Length: 100\r\n\r\n{")
+    time.sleep(0.3)
+    t0 = time.time()
+    assert call("GET", "stato", tok=coc)[0] == 200 and time.time() - t0 < 2
+    fermo.close()
     # blocco dopo 5 tentativi sbagliati: poi anche la password giusta è rifiutata per 10 minuti
     for _ in range(5):
         assert call("POST", "login", {"codice": "ZZZZZZ"})[0] == 401
     assert call("POST", "login", {"password": "pw"})[0] == 429
+    # dietro il proxy (tailscale) conta l'indirizzo vero: l'ultimo di X-Forwarded-For, quello aggiunto dal proxy
+    for _ in range(5):
+        assert call("POST", "login", {"codice": "ZZZZZZ"}, ip="1.1.1.1, 9.9.9.9")[0] == 401
+    assert call("POST", "login", {"password": "pw"}, ip="5.5.5.5, 9.9.9.9")[0] == 429  # falsificare il primo non basta
+    assert call("POST", "login", {"password": "pw"}, ip="8.8.8.8")[0] == 200  # gli altri entrano
     assert call("GET", "stato", tok=coc)[0] == 200  # le sessioni già aperte restano valide
     # versione HTTPS (certificato autofirmato creato al primo avvio): stessa API
     import ssl
