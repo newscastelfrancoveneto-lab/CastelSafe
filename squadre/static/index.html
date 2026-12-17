@@ -107,7 +107,11 @@
   details.sq > summary > .dot { margin-top: 6px; }
   details.sq > summary .chev, details.sq > summary > [data-act="tel"] { align-self: center; }
   .code-m { display: inline-block; font-size: .72rem; padding: 1px 6px; letter-spacing: 1.5px; }
-  .map-ctrl { display: flex; flex-direction: column; gap: 10px; }
+  .map-ctrl { display: flex; flex-direction: column; gap: 10px; position: relative; }
+  .sfondo-menu { position: absolute; right: 54px; top: 108px; background: #fff; border-radius: 14px; box-shadow: 0 4px 14px rgba(0,0,0,.2); padding: 6px; display: none; min-width: 130px; }
+  .sfondo-menu.aperto { display: block; }
+  .leaflet-container .sfondo-menu button { display: block; width: 100%; min-height: 44px; text-align: left; padding: 0 14px; border: none; background: none; border-radius: 10px; font: inherit; font-weight: 600; color: #1e293b; }
+  .leaflet-container .sfondo-menu button[aria-checked=true] { background: var(--primary); color: #fff; }
   .leaflet-container .map-btn { width: 44px; height: 44px; min-height: 0; padding: 0; border-radius: 50%; background: #fff; border: none; box-shadow: 0 4px 14px rgba(0,0,0,.14);
     color: var(--text-main); display: flex; align-items: center; justify-content: center; cursor: pointer; transition: background .2s, color .2s; }
   .leaflet-container .map-btn:hover { background: #f8fafc; color: var(--primary); }
@@ -950,7 +954,8 @@ async function start() {
       (sfondo === 'stradale' ? [stradale] : sfondo === 'satellite' ? [satellite] : [satellite, nomiLayer]).forEach((l) => l.addTo(map));
       if (sfondo === 'mista') { map.attributionControl.addAttribution('© OpenStreetMap'); caricaNomi(overpassNomi); }
       const b = document.querySelector('.map-btn[title^="Sfondo"]');
-      if (b) { b.title = `Sfondo: ${SFONDI[sfondo]} (tocca per cambiare)`; b.setAttribute('aria-label', b.title); b.setAttribute('aria-pressed', sfondo !== 'stradale'); }
+      if (b) { b.title = `Sfondo: ${SFONDI[sfondo]}`; b.setAttribute('aria-label', b.title); b.setAttribute('aria-pressed', sfondo !== 'stradale'); }
+      document.querySelectorAll('.sfondo-menu button').forEach((x) => x.setAttribute('aria-checked', x.dataset.s === sfondo));
     };
     markers.addTo(map);
     const LegCtl = L.Control.extend({ onAdd() { const d = L.DomUtil.create('div', 'maplegend'); d.id = 'maplegend'; L.DomEvent.disableClickPropagation(d);
@@ -964,13 +969,17 @@ async function start() {
       const SVG = (d) => `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
       [['Ingrandisci', SVG('<path d="M12 5v14M5 12h14"/>'), () => map.zoomIn()],
        ['Rimpicciolisci', SVG('<path d="M5 12h14"/>'), () => map.zoomOut()],
-       ['Sfondo', SVG('<path d="M12 2 2 7l10 5 10-5-10-5z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/>'), () => { sfondo = { stradale: 'satellite', satellite: 'mista', mista: 'stradale' }[sfondo]; localStorage.setItem('squadre-sfondo', sfondo); applicaSat(); toast(`Mappa: ${SFONDI[sfondo].toLowerCase()}`); }],
+       ['Sfondo', SVG('<path d="M12 2 2 7l10 5 10-5-10-5z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/>'), () => box.querySelector('.sfondo-menu').classList.toggle('aperto')],
        ['La mia posizione', SVG('<circle cx="12" cy="12" r="3" fill="currentColor"/><circle cx="12" cy="12" r="8"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/>'), (b) => { b.disabled = true; map.locate({ setView: true, maxZoom: 16 }); }],
       ].forEach(([label, svg, fn]) => {
         const b = L.DomUtil.create('button', 'map-btn', box);
         b.type = 'button'; b.title = label; b.setAttribute('aria-label', label); b.innerHTML = svg;
         L.DomEvent.on(b, 'click', (e) => { L.DomEvent.stop(e); fn(b); });
       });
+      const menu = L.DomUtil.create('div', 'sfondo-menu', box); menu.setAttribute('role', 'radiogroup');
+      menu.innerHTML = Object.entries(SFONDI).map(([k, v]) => `<button type="button" role="radio" data-s="${k}">${v}</button>`).join('');
+      L.DomEvent.on(menu, 'click', (e) => { const x = e.target.closest('button[data-s]'); if (!x) return; sfondo = x.dataset.s; localStorage.setItem('squadre-sfondo', sfondo); applicaSat(); menu.classList.remove('aperto'); });
+      map.on('click', () => menu.classList.remove('aperto'));
       L.DomEvent.disableClickPropagation(box);
       return box;
     } });
