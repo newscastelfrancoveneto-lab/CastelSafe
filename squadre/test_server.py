@@ -170,6 +170,101 @@ try:
     assert r[0] == 200 and (tmp / "data" / "archivio" / r[1]["archivio"]).exists()
     st = call("GET", "stato", tok=coc)[1]
     assert len(st["diario"]) == 1 and not st["messaggi"] and not st["richieste"] and not st["presenze"] and st["squadre"]
+    # segnalazioni dei cittadini: solo il COC le gestisce, e una segnalazione aperta è una destinazione come una postazione
+    sg = {"tipo": "allagamento", "gravita": "rosso", "testo": "Cantina allagata", "indirizzo": "Via Brenta 1", "lat": 45.68, "lon": 11.92,
+          "contatto": {"nome": "Anna Finta", "telefono": "340 000 0000"}}
+    assert call("POST", "segnalazioni", {**sg, "gravita": "viola"}, coc)[0] == 400
+    assert call("POST", "segnalazioni", {**sg, "tipo": "boh"}, coc)[0] == 400
+    assert call("POST", "segnalazioni", {**sg, "lat": 999}, coc)[0] == 400
+    g = call("POST", "segnalazioni", sg, coc)[1]
+    pompa = call("POST", "squadre", {"nome": "Pompieri", "attrezzi": ["Motopompa", "Generatore"], "mezzi": ["Pickup 4x4"], "stato": "disponibile"}, coc)[1]
+    vuota = call("POST", "squadre", {"nome": "Vuota", "stato": "disponibile"}, coc)[1]
+    fuori = call("POST", "squadre", {"nome": "Fuori", "attrezzi": ["Motopompa"], "stato": "fuori"}, coc)[1]
+    sug = next(x for x in call("GET", "stato", tok=coc)[1]["segnalazioni"] if x["id"] == g["id"])["suggerimenti"]
+    assert sug[0]["sid"] == pompa["id"] and "motopompa" in sug[0]["motivo"] and "km" in sug[0]["motivo"]  # attrezzi giusti in testa, con il motivo
+    assert fuori["id"] not in [x["sid"] for x in sug]  # fuori servizio mai consigliata
+    # assegnata: parte in trasferimento dalla sede COC, come per una postazione
+    r = call("PUT", f"squadre/{pompa['id']}", {"postazione_id": g["id"]}, coc)[1]
+    assert r["stato"] == "trasferimento" and r["partenza_id"] == "coc" and r["postazione_id"] == g["id"]
+    assert call("PUT", f"squadre/{vuota['id']}", {"postazione_id": "inesistente"}, coc)[0] == 400
+    # il telefono del cittadino lo vede solo la squadra assegnata
+    tp = call("POST", "login", {"codice": pompa["codice"]})[1]["token"]
+    tv = call("POST", "login", {"codice": vuota["codice"]})[1]["token"]
+    assert call("POST", "segnalazioni", sg, tv)[0] == 403 and call("PUT", f"segnalazioni/{g['id']}", {"gravita": "verde"}, tv)[0] == 403
+    assert call("GET", "stato", tok=tp)[1]["segnalazioni"][0]["contatto"]["telefono"] == "340 000 0000"
+    assert call("GET", "stato", tok=tv)[1]["segnalazioni"][0]["contatto"]["telefono"] == ""
+    # GPS vicino: arrivata, in intervento
+    assert call("POST", "posizione", {"lat": 45.68, "lon": 11.92}, tp)[0] == 200
+    assert next(x for x in call("GET", "stato", tok=coc)[1]["squadre"] if x["id"] == pompa["id"])["stato"] == "impegnata"
+    # la squadra può chiedere di andarci (richiesta al COC, come il cambio postazione)
+    assert call("PUT", "mia-squadra", {"postazione_id": g["id"], "motivo": "siamo vicini"}, tv)[0] == 200
+    rq = next(x for x in call("GET", "stato", tok=coc)[1]["richieste"] if x["dest"] == g["id"])
+    assert call("PUT", f"richieste/{rq['id']}", {"esito": "confermata"}, coc)[1]["esito"] == "confermata"
+    assert next(x for x in call("GET", "stato", tok=coc)[1]["squadre"] if x["id"] == vuota["id"])["stato"] == "trasferimento"
+    # risolta: chi era lì torna alla sede COC in trasferimento; da risolta non si modifica più
+    # la squadra dice di aver concluso: il COC decide dove mandarla (qui: da una segnalazione a un'altra)
+    g2 = call("POST", "segnalazioni", {**sg, "tipo": "frana", "indirizzo": "Via Frana 2"}, coc)[1]
+    assert call("POST", "richieste", {"tipo": "rientro"}, tp)[0] == 200
+    rq = next(x for x in call("GET", "stato", tok=coc)[1]["richieste"] if x["tipo"] == "rientro" and not x["gestita"])
+    assert call("PUT", f"richieste/{rq['id']}", {"dest": "inesistente"}, coc)[0] == 400
+    ok = call("PUT", f"richieste/{rq['id']}", {"dest": g2["id"]}, coc)[1]
+    assert ok["esito"] == "inviata" and ok["dest"] == g2["id"] and ok["gestita"]
+    qp = next(x for x in call("GET", "stato", tok=coc)[1]["squadre"] if x["id"] == pompa["id"])
+    assert qp["postazione_id"] == g2["id"] and qp["stato"] == "trasferimento"
+    assert any("Intervento concluso" in d["testo"] for d in call("GET", "diario", tok=coc)[1])
+    assert call("PUT", f"squadre/{pompa['id']}", {"postazione_id": g["id"]}, coc)[0] == 200  # torna dov'era, per il resto della prova
+    call("DELETE", f"segnalazioni/{g2['id']}", None, coc)
+    assert call("PUT", f"segnalazioni/{g['id']}", {"gravita": "giallo"}, coc)[1]["gravita"] == "giallo"
+    assert call("PUT", f"segnalazioni/{g['id']}", {"stato": "risolta"}, coc)[1]["stato"] == "risolta"
+    for q in call("GET", "stato", tok=coc)[1]["squadre"]:
+        if q["id"] in (pompa["id"], vuota["id"]):
+            assert q["postazione_id"] == "coc" and q["stato"] == "trasferimento", q
+    assert call("PUT", f"segnalazioni/{g['id']}", {"gravita": "rosso"}, coc)[0] == 400
+    assert call("PUT", f"squadre/{vuota['id']}", {"postazione_id": g["id"]}, coc)[0] == 400  # risolta: non è più una destinazione
+    assert any("Segnalazione risolta" in d["testo"] for d in call("GET", "diario", tok=coc)[1])
+    assert call("DELETE", f"segnalazioni/{g['id']}", None, coc)[0] == 200
+    # ogni tipo ha le sue parole chiave: per un argine conta chi ha sacchi e pale
+    ar = call("POST", "segnalazioni", {**sg, "tipo": "argine"}, coc)[1]
+    sug = next(x for x in call("GET", "stato", tok=coc)[1]["segnalazioni"] if x["id"] == ar["id"])["suggerimenti"]
+    assert sug[0]["sid"] == pompa["id"] and "motopompa" in sug[0]["motivo"]
+    for tipo in ("isolati", "strada", "frana", "albero", "blackout", "altro", "persona"):
+        assert call("POST", "segnalazioni", {**sg, "tipo": tipo}, coc)[0] == 200, tipo
+
+    # forze dell'ordine: contatti solo al COC, postazione presidiata, emergenza passata (= chiusa per il COC)
+    assert call("PUT", "coc", {"fdo_contatti": [{"nome": "Carabinieri Castelfranco", "telefono": "0423 1"}]}, coc)[0] == 200
+    assert call("GET", "stato", tok=coc)[1]["coc"]["fdo_contatti"][0]["telefono"] == "0423 1"
+    assert "fdo_contatti" not in call("GET", "stato", tok=tp)[1]["coc"]
+    pf = call("POST", "postazioni", {"nome": "Posto di blocco", "lat": 45.67, "lon": 11.93, "colore": "#1565c0", "icona": "casa", "fdo": "Carabinieri"}, coc)[1]
+    assert pf["fdo"] == "Carabinieri" and call("PUT", f"postazioni/{pf['id']}", {"fdo": "Pinco"}, coc)[0] == 400
+    assert call("PUT", f"postazioni/{pf['id']}", {"fdo": ""}, coc)[1]["fdo"] == ""  # sostituiti da una squadra PC: si toglie
+    ge = call("POST", "segnalazioni", {**sg, "tipo": "strada"}, coc)[1]
+    assert call("PUT", f"segnalazioni/{ge['id']}", {"stato": "risolta", "affidata": "Pinco"}, coc)[0] == 400
+    r = call("PUT", f"segnalazioni/{ge['id']}", {"stato": "risolta", "affidata": "Carabinieri"}, coc)[1]
+    assert r["stato"] == "risolta" and r["affidata"] == "Carabinieri"
+    assert any("passata a Carabinieri" in d["testo"] for d in call("GET", "diario", tok=coc)[1])
+
+    # turno: inizio/fine solo dal COC; la sostituta fa rientrare la squadra a fine turno SOLO quando arriva
+    qs = lambda i: next(x for x in call("GET", "stato", tok=coc)[1]["squadre"] if x["id"] == i)
+    assert call("PUT", f"squadre/{pompa['id']}", {"turno_inizio": 2000, "turno_fine": 1000}, coc)[0] == 400
+    assert call("PUT", f"squadre/{pompa['id']}", {"turno_inizio": 1000, "turno_fine": 2000}, coc)[1]["turno_fine"] == 2000
+    assert call("PUT", f"squadre/{pompa['id']}", {"postazione_id": pf["id"]}, coc)[0] == 200
+    assert call("PUT", f"squadre/{pompa['id']}", {"stato": "impegnata"}, coc)[0] == 200
+    assert call("PUT", "mia-squadra", {"turno_fine": 5}, tp)[0] == 200 and qs(pompa["id"])["turno_fine"] == 2000  # il campo, se inviato da una squadra, è ignorato
+    assert call("PUT", f"squadre/{vuota['id']}", {"postazione_id": pf["id"], "sostituisce": "xx"}, coc)[0] == 400
+    assert call("PUT", f"squadre/{vuota['id']}", {"postazione_id": pf["id"], "sostituisce": pompa["id"]}, coc)[0] == 200
+    assert qs(vuota["id"])["stato"] == "trasferimento" and qs(pompa["id"])["postazione_id"] == pf["id"]  # finché non arriva, la vecchia resta
+    assert call("PUT", f"squadre/{vuota['id']}", {"stato": "impegnata"}, coc)[0] == 200
+    assert qs(pompa["id"])["postazione_id"] == "coc" and qs(pompa["id"])["stato"] == "trasferimento" and qs(vuota["id"])["sostituisce"] is None
+    assert any("Cambio turno" in d["testo"] for d in call("GET", "diario", tok=coc)[1])
+    # se la sostituta si mette fuori servizio prima di arrivare, il cambio decade (niente avviso «sta arrivando» fantasma)
+    assert call("PUT", f"squadre/{vuota['id']}", {"postazione_id": pf["id"], "sostituisce": pompa["id"], "stato": "trasferimento"}, coc)[0] == 200
+    assert qs(vuota["id"])["sostituisce"] == pompa["id"]
+    assert call("PUT", f"squadre/{vuota['id']}", {"stato": "fuori"}, coc)[0] == 200 and qs(vuota["id"])["sostituisce"] is None
+    # giorni di impiego letti dal modulo (senza ore): validati, e una squadra non li cambia da sola
+    assert call("PUT", f"squadre/{vuota['id']}", {"impiego_dal": "10/12/2026"}, coc)[0] == 400
+    assert call("PUT", f"squadre/{vuota['id']}", {"impiego_dal": "2026-12-10", "impiego_al": "2026-12-10"}, coc)[1]["impiego_dal"] == "2026-12-10"
+    assert call("PUT", "mia-squadra", {"impiego_dal": "2020-01-01"}, tp)[0] == 200 and qs(vuota["id"])["impiego_dal"] == "2026-12-10"
+
     # un telefono che si ferma a metà richiesta non blocca gli altri
     import socket
     fermo = socket.create_connection(("127.0.0.1", PORT))

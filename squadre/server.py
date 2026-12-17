@@ -8,6 +8,7 @@ Solo libreria standard. Dati in data/gestore.json.
 import json
 import math
 import os
+import re
 import secrets
 import socket
 import ssl
@@ -65,6 +66,7 @@ COC_DEFAULT = {
     "sede_lat": 45.670167, "sede_lon": 11.953020,
     "capo_nome": "", "capo_ruolo": "Responsabile COC", "capo_telefono": "", "capo_email": "",
     "gestore": "", "telefono": "", "radio": "", "note": "",
+    "fdo_contatti": [],  # caserme e comandanti delle forze dell'ordine: li vede solo il COC
     "contatti": [
         {"nome": "PC locale · emergenza", "telefono": "329 299 3682"},
         {"nome": "PC locale · orario d'ufficio", "telefono": "0423 735 727"},
@@ -77,10 +79,11 @@ COC_TESTI = {"sede_nome": 120, "sede_indirizzo": 160, "capo_nome": 80, "capo_ruo
 
 
 def coc_fields(b):
-    contatti = [{"nome": txt(c.get("nome"), 60), "telefono": txt(c.get("telefono"), 30)}
-                for c in (b.get("contatti") or [])[:20] if isinstance(c, dict) and txt(c.get("telefono"))]
+    def elenco(k):
+        return [{"nome": txt(c.get("nome"), 60), "telefono": txt(c.get("telefono"), 30)}
+                for c in (b.get(k) or [])[:20] if isinstance(c, dict) and txt(c.get("telefono"))]
     return {**{k: txt(b.get(k), n) for k, n in COC_TESTI.items()},
-            "sede_lat": num(b["sede_lat"]), "sede_lon": num(b["sede_lon"]), "contatti": contatti}
+            "sede_lat": num(b["sede_lat"]), "sede_lon": num(b["sede_lon"]), "contatti": elenco("contatti"), "fdo_contatti": elenco("fdo_contatti")}
 
 
 def load():
@@ -90,7 +93,7 @@ def load():
         for p in db["postazioni"]:  # basi create prima di colori/icone
             p.setdefault("colore", "#1565c0")
             p["icona"] = EMOJI_VECCHIE.get(p.get("icona"), p.get("icona") or "casa")
-        for k in ("diario", "messaggi", "richieste", "presenze"):
+        for k in ("diario", "messaggi", "richieste", "presenze", "segnalazioni"):
             db.setdefault(k, [])
         for sq in db["squadre"]:
             sq.setdefault("stato", "disponibile")
@@ -104,7 +107,7 @@ def load():
                 sq["membri"].insert(0, sq["capo"])
         return db
     return {"coc": dict(COC_DEFAULT), "postazioni": [], "squadre": [], "sessioni": {},
-            "diario": [], "messaggi": [], "richieste": [], "presenze": []}
+            "diario": [], "messaggi": [], "richieste": [], "presenze": [], "segnalazioni": []}
 
 
 def save(db):
@@ -147,15 +150,20 @@ EMOJI_VECCHIE = {"🏠": "casa", "⛺": "tenda", "🚒": "mezzi", "🚑": "sanit
                  "⚠️": "pericolo", "🅿️": "parcheggio", "🚧": "cantiere", "⚡": "energia"}
 
 
+FDO = ("Carabinieri", "Polizia Locale", "Polizia di Stato", "Guardia di Finanza", "Altre forze dell'ordine")  # chi presidia una postazione o prende in carico un'emergenza
+
+
 def base_fields(b, old=None):
-    old = old or {"nome": "Base", "note": "", "colore": "#1565c0", "icona": "casa"}
+    old = old or {"nome": "Base", "note": "", "colore": "#1565c0", "icona": "casa", "fdo": ""}
     b = {**old, **b}
     colore = str(b.get("colore") or "")
     if not (len(colore) == 7 and colore[0] == "#" and all(c in "0123456789abcdefABCDEF" for c in colore[1:])):
         raise ValueError("colore non valido")
     if b.get("icona") not in ICONE:
         raise ValueError("icona non valida")
-    return {"nome": txt(b.get("nome"), 80) or old["nome"], "note": txt(b.get("note"), 300),
+    if b.get("fdo") and b["fdo"] not in FDO:
+        raise ValueError("forza dell'ordine non valida")
+    return {"nome": txt(b.get("nome"), 80) or old["nome"], "note": txt(b.get("note"), 300), "fdo": b.get("fdo") or "",
             "lat": num(b["lat"]), "lon": num(b["lon"]), "colore": colore.lower(), "icona": b["icona"]}
 
 
@@ -166,6 +174,15 @@ CAMPI_NOMI = {"nome": "nome", "codice_id": "codice identificativo", "tipologia":
               "membri": "persone", "mezzi": "mezzi", "attrezzi": "attrezzi"}
 RICHIESTE = {"rinforzi": "Servono rinforzi", "materiale": "Serve materiale", "sanitario": "Serve un sanitario",
              "rientro": "Rientriamo", "altro": "Messaggio", "postazione": "Cambio postazione"}
+# segnalazioni dei cittadini: le inserisce solo il COC. Scala di gravità come i colori dell'allerta (verde, giallo, arancione, rosso)
+GRAVITA = ("verde", "giallo", "arancione", "rosso")
+TIPI_SEGN = {"persona": "Persona in difficoltà", "isolati": "Persone isolate o da evacuare", "allagamento": "Allagamento", "strada": "Strada allagata o interrotta",
+             "argine": "Argine o corso d'acqua", "frana": "Frana o smottamento", "albero": "Albero o ramo caduto", "blackout": "Blackout", "altro": "Altro"}
+# parole chiave (minuscole) di mezzi/attrezzi utili per tipo: il consiglio le cerca nel testo libero delle squadre
+SERVE = {"persona": ("barella", "sanitario", "4x4"), "isolati": ("4x4", "camion", "gommone", "barca"),
+         "allagamento": ("motopompa", "idrovora", "sacchi", "generatore"), "strada": ("transenn", "cartell", "coni", "torre faro"),
+         "argine": ("sacchi", "pale", "motopompa", "torre faro"), "frana": ("pale", "motosega", "escavatore", "4x4"),
+         "albero": ("motosega", "pale", "4x4"), "blackout": ("generatore", "torre faro"), "altro": ()}
 VISTO = {}  # id squadra -> ultimo contatto della sua app; solo in memoria, per non scrivere su disco ogni 5 s
 
 
@@ -181,12 +198,21 @@ def log(db, s, testo, chi, **extra):
     del db["diario"][:-5000]
 
 
+def luogo(db, pid):
+    """Dove può stare una squadra: sede COC, postazione o segnalazione (anche risolta, per i nomi nel diario)."""
+    if pid == "coc":
+        return {"nome": "Sede COC", "lat": db["coc"]["sede_lat"], "lon": db["coc"]["sede_lon"]}
+    p = next((x for x in db["postazioni"] if x["id"] == pid), None)
+    if p:
+        return p
+    g = next((x for x in db["segnalazioni"] if x["id"] == pid), None)
+    return {**g, "nome": f"{TIPI_SEGN[g['tipo']]} · {g['indirizzo'] or 'senza indirizzo'}"} if g else None
+
+
 def nome_post(db, pid):
     if not pid:
         return "nessuna postazione"
-    if pid == "coc":
-        return "Sede COC"
-    return next((p["nome"] for p in db["postazioni"] if p["id"] == pid), "?")
+    return (luogo(db, pid) or {"nome": "?"})["nome"]
 
 
 def aggiorna(db, s, nuovi, chi):
@@ -234,20 +260,63 @@ def aggiorna(db, s, nuovi, chi):
     if righe:
         s["aggiornata"] = now()
         log(db, s, " · ".join(righe), chi, **extra)
+    if extra.get("arrivo") and s.get("sostituisce"):  # la sostituta è arrivata: solo ora la squadra a fine turno rientra
+        vecchia = next((x for x in db["squadre"] if x["id"] == s["sostituisce"]), None)
+        s["sostituisce"] = None
+        if vecchia and vecchia["stato"] != "fuori" and vecchia.get("postazione_id") == s["postazione_id"]:
+            log(db, vecchia, f"Cambio turno: {s['nome']} è arrivata, la squadra rientra alla sede COC", chi)
+            aggiorna(db, vecchia, squadra_fields({"postazione_id": "coc"}, db, vecchia), chi)
 
 
 ARRIVO_M = 100  # entro quanti metri dalla postazione il GPS la considera raggiunta
 
 
+def metri(la1, lo1, la2, lo2):
+    dx, dy = math.radians(lo2 - lo1) * math.cos(math.radians(la1)), math.radians(la2 - la1)
+    return math.hypot(dx, dy) * 6371000
+
+
 def arrivata(db, s, g):
-    """Squadra in trasferimento il cui GPS è vicino alla postazione assegnata."""
-    pid = s.get("postazione_id")
-    p = db["coc"] if pid == "coc" else next((x for x in db["postazioni"] if x["id"] == pid), None)
+    """Squadra in trasferimento il cui GPS è vicino alla destinazione assegnata (postazione o segnalazione)."""
+    p = luogo(db, s.get("postazione_id"))
     if not p or s.get("stato") != "trasferimento":
         return False
-    la, lo = (p["sede_lat"], p["sede_lon"]) if pid == "coc" else (p["lat"], p["lon"])
-    dx, dy = math.radians(g["lon"] - lo) * math.cos(math.radians(la)), math.radians(g["lat"] - la)
-    return math.hypot(dx, dy) * 6371000 <= ARRIVO_M
+    return metri(p["lat"], p["lon"], g["lat"], g["lon"]) <= ARRIVO_M
+
+
+def suggerisci(db, g):
+    """Le 3 squadre più adatte a una segnalazione: attrezzi giusti, disponibilità, vicinanza. È solo un consiglio."""
+    chiavi, out = SERVE[g["tipo"]], []
+    for s in db["squadre"]:
+        if s.get("archiviata") or s["stato"] == "fuori" or s["postazione_id"] == g["id"]:
+            continue
+        trovati = [x for x in s["attrezzi"] + s["mezzi"] if any(k in x.lower() for k in chiavi)]
+        gps = s.get("gps")
+        pos = gps if gps and now() - gps["t"] < 600 else luogo(db, s["postazione_id"])
+        km = metri(pos["lat"], pos["lon"], g["lat"], g["lon"]) / 1000 if pos else None
+        punti = 10 * len(trovati) + {"disponibile": 5, "trasferimento": -3, "impegnata": -8}[s["stato"]] - (km or 0)
+        motivo = [("ha " + ", ".join(x.lower() for x in trovati)) if trovati else ("senza attrezzi specifici" if chiavi else ""),
+                  f"a {km:.1f} km".replace(".", ",") if km is not None else "", STATI_NOMI[s["stato"]].lower()]
+        out.append({"sid": s["id"], "nome": s["nome"], "punti": round(punti, 1), "motivo": " · ".join(x for x in motivo if x)})
+    return sorted(out, key=lambda x: -x["punti"])[:3]
+
+
+def segn_fields(b, old=None):
+    b = {**(old or {}), **b}
+    if b.get("tipo") not in TIPI_SEGN:
+        raise ValueError("tipo di segnalazione non valido")
+    if b.get("gravita") not in GRAVITA:
+        raise ValueError("gravità non valida")
+    c = b.get("contatto") or {}
+    return {"tipo": b["tipo"], "gravita": b["gravita"], "testo": txt(b.get("testo"), 400), "indirizzo": txt(b.get("indirizzo"), 120),
+            "lat": num(b["lat"]), "lon": num(b["lon"]), "contatto": {"nome": txt(c.get("nome"), 80), "telefono": txt(c.get("telefono"), 30)}}
+
+
+def chiudi_segn(db, g, chi):
+    """Le squadre che erano lì tornano alla sede COC, con gli stessi automatismi di ogni cambio di postazione."""
+    for s in db["squadre"]:
+        if s["postazione_id"] == g["id"]:
+            aggiorna(db, s, squadra_fields({"postazione_id": "coc"}, db, s), chi)
 
 
 def durata(sec):
@@ -287,13 +356,26 @@ def presenze(db, s, nome, azione, chi):
 
 
 def squadra_fields(body, db, old=None):
+    inviati = body
     body = {**(old or {}), **body}  # aggiornamento parziale: i campi non inviati restano
     stato = body.get("stato") or "disponibile"
     if stato not in STATI:
         raise ValueError("stato non valido")
     pid = body.get("postazione_id") or None
-    if pid and pid != "coc" and not any(p["id"] == pid for p in db["postazioni"]):  # "coc" = sede COC
+    if pid and pid != "coc" and not any(p["id"] == pid for p in db["postazioni"]) \
+            and not any(g["id"] == pid and g["stato"] == "aperta" for g in db["segnalazioni"]):  # "coc" = sede COC; anche una segnalazione aperta è una destinazione
         raise ValueError("postazione inesistente")
+    ti, tf = (int(body[k]) if body.get(k) not in (None, "") else None for k in ("turno_inizio", "turno_fine"))
+    if ti and tf and tf <= ti:
+        raise ValueError("la fine del turno deve essere dopo l'inizio")
+    impiego = [txt(body.get(k), 10) for k in ("impiego_dal", "impiego_al")]  # giorni letti dal modulo regionale (senza ore): gli orari li imposta il COC
+    if any(x and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", x) for x in impiego):
+        raise ValueError("data di impiego non valida")
+    sost = body.get("sostituisce") or None  # darà il cambio a questa squadra quando arriva; se cambia destinazione il cambio decade
+    if stato == "fuori" or ("sostituisce" not in inviati and old and pid != old.get("postazione_id")):
+        sost = None
+    if sost and not any(x["id"] == sost for x in db["squadre"]):
+        raise ValueError("squadra da sostituire inesistente")
     capo = txt(body.get("capo"), 80)
     codice_id, tipologia, provenienza = txt(body.get("codice_id"), 40), txt(body.get("tipologia"), 60), txt(body.get("provenienza"), 80)
     membri = clean_list(body.get("membri"))
@@ -312,6 +394,7 @@ def squadra_fields(body, db, old=None):
         "membri": membri,
         "mezzi": clean_list(body.get("mezzi")),
         "attrezzi": clean_list(body.get("attrezzi")),
+        "turno_inizio": ti, "turno_fine": tf, "sostituisce": sost, "impiego_dal": impiego[0], "impiego_al": impiego[1],
     }
 
 
@@ -477,8 +560,13 @@ class Handler(SimpleHTTPRequestHandler):
                                       for x in db["messaggi"] if x["a"] in (None, sid)][-50:],
                          "richieste": [r for r in db["richieste"] if r["sid"] == sid][-50:],
                          "presenze": [p for p in db["presenze"] if p["sid"] == sid], "ora": now()}
-            return 200, {"ruolo": sess["ruolo"], "icone": ICONE, "coc": db["coc"], "postazioni": db["postazioni"],
-                         "squadre": squadre, "altre": altre, **extra}, False
+            if coc:
+                segn = [{**g, "suggerimenti": suggerisci(db, g) if g["stato"] == "aperta" else []} for g in db["segnalazioni"][-300:]]
+            else:  # la squadra vede le segnalazioni aperte; nome e telefono del cittadino solo se la sua destinazione è quella
+                segn = [g if mia["postazione_id"] == g["id"] else {**g, "contatto": {"nome": "", "telefono": ""}}
+                        for g in db["segnalazioni"] if g["stato"] == "aperta"]
+            return 200, {"ruolo": sess["ruolo"], "icone": ICONE, "coc": db["coc"] if coc else {k: v for k, v in db["coc"].items() if k != "fdo_contatti"}, "postazioni": db["postazioni"],
+                         "squadre": squadre, "altre": altre, "segnalazioni": segn, **extra}, False
 
         if parts == ["logout"] and m == "POST":
             tok = (self.headers.get("Authorization") or "").removeprefix("Bearer ").strip()
@@ -487,7 +575,7 @@ class Handler(SimpleHTTPRequestHandler):
 
         # la squadra modifica solo se stessa
         if parts == ["mia-squadra"] and m == "PUT" and not coc:
-            b = self.body()
+            b = {k: v for k, v in self.body().items() if k not in ("turno_inizio", "turno_fine", "sostituisce", "impiego_dal", "impiego_al")}  # turno e cambi li decide il COC
             nuovi = squadra_fields(b, db, mia)
             if nuovi["postazione_id"] != mia["postazione_id"]:  # la postazione la decide il COC: la squadra può solo chiederla
                 if mia["stato"] == "fuori":
@@ -558,12 +646,14 @@ class Handler(SimpleHTTPRequestHandler):
             arch = ROOT / "data" / "archivio"
             arch.mkdir(parents=True, exist_ok=True)
             nome = time.strftime("evento-%Y%m%d-%H%M%S.json")
-            (arch / nome).write_text(json.dumps({k: db[k] for k in ("diario", "messaggi", "richieste", "presenze", "squadre", "postazioni", "coc")},
+            (arch / nome).write_text(json.dumps({k: db[k] for k in ("diario", "messaggi", "richieste", "presenze", "squadre", "postazioni", "coc", "segnalazioni")},
                                                 ensure_ascii=False, indent=1), encoding="utf-8")
-            for k in ("diario", "messaggi", "richieste", "presenze"):
+            for k in ("diario", "messaggi", "richieste", "presenze", "segnalazioni"):
                 db[k] = []
             for s in db["squadre"]:
                 s["gps"] = None
+                if s["postazione_id"] and not luogo(db, s["postazione_id"]):  # era su una segnalazione ormai cancellata
+                    s.update(postazione_id="coc", partenza_id=None, stato="disponibile" if s["stato"] == "trasferimento" else s["stato"])
             log(db, None, "Evento concluso: diario e registri azzerati (copia in data/archivio/" + nome + ")", "coc")
             return 200, {"archivio": nome}, True
 
@@ -591,10 +681,44 @@ class Handler(SimpleHTTPRequestHandler):
                         aggiorna(db, sq, squadra_fields({"postazione_id": r["dest"]}, db, sq), chi)
                     r["esito"] = esito
                     log(db, sq, f"Cambio postazione {esito} dal COC: {nome_post(db, r['dest'])}", chi)
+                elif r["tipo"] == "rientro" and self.body().get("dest"):  # la squadra ha concluso: il COC decide dove mandarla
+                    dest = self.body()["dest"]
+                    if sq:
+                        aggiorna(db, sq, squadra_fields({"postazione_id": dest}, db, sq), chi)
+                    r["dest"], r["esito"] = dest, "inviata"
+                    log(db, sq, f"Intervento concluso: il COC la manda a {nome_post(db, dest)}", chi)
                 else:
                     log(db, sq, f"Richiesta gestita dal COC: {RICHIESTE[r['tipo']]}", chi)
                 r["gestita"] = now()
             return 200, r, True
+
+        if parts[:1] == ["segnalazioni"]:
+            if m == "POST" and len(parts) == 1:
+                g = {"id": uuid.uuid4().hex[:8], "t": now(), **segn_fields(self.body()), "stato": "aperta", "t_chiusa": None}
+                db["segnalazioni"].append(g)
+                del db["segnalazioni"][:-2000]
+                log(db, None, f"Nuova segnalazione {g['gravita']}: {TIPI_SEGN[g['tipo']]} · {g['indirizzo'] or 'senza indirizzo'}", chi)
+                return 200, g, True
+            g = next(x for x in db["segnalazioni"] if x["id"] == parts[1])
+            if m == "PUT":
+                if g["stato"] == "risolta":
+                    raise ValueError("segnalazione già risolta")
+                b = self.body()
+                nuovi = segn_fields(b, g)
+                if nuovi["gravita"] != g["gravita"]:
+                    log(db, None, f"Gravità {g['gravita']} → {nuovi['gravita']}: {TIPI_SEGN[g['tipo']]} · {g['indirizzo'] or 'senza indirizzo'}", chi)
+                g.update(nuovi)
+                if b.get("stato") == "risolta":
+                    if b.get("affidata") and b["affidata"] not in FDO:
+                        raise ValueError("forza dell'ordine non valida")
+                    g.update(stato="risolta", t_chiusa=now(), affidata=b.get("affidata") or "")  # affidata = passata alle forze dell'ordine: per il COC è chiusa
+                    log(db, None, f"Segnalazione {'passata a ' + g['affidata'] if g['affidata'] else 'risolta'}: {TIPI_SEGN[g['tipo']]} · {g['indirizzo'] or 'senza indirizzo'}", chi)
+                    chiudi_segn(db, g, chi)
+                return 200, g, True
+            if m == "DELETE":  # solo per un errore di inserimento
+                chiudi_segn(db, g, chi)
+                db["segnalazioni"].remove(g)
+                return 200, {}, True
 
         if parts[:1] == ["postazioni"]:
             if m == "POST" and len(parts) == 1:

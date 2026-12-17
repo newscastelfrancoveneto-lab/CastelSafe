@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#8d021f">
 <!-- da cambiare a ogni pubblicazione: è il numero che fa comparire «Nuova versione» nelle pagine già aperte -->
-<meta name="versione" content="2026-12-16-18">
+<meta name="versione" content="2026-12-17-2">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>CastelSafe - Gestione emergenze</title>
@@ -202,6 +202,79 @@
   .pin svg.i { width: 19px; height: 19px; }
   .pin b { position: absolute; top: -8px; right: -11px; background: var(--text-main); color: #fff; font: 700 11px 'Inter', system-ui; border-radius: 9px; padding: 2px 6px; border: 2px solid #fff; }
   .pc { border-radius: 50%; background: #ff6600; display: flex; align-items: center; justify-content: center; flex: none; }
+  /* segnalazioni: gravità con colore, lettera e nome (il colore da solo non basta); --g colore, --k colore del testo sopra */
+  .gbadge { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 6px; font: 800 12px 'Inter', system-ui; flex: none; box-shadow: inset 0 0 0 1px rgba(0,0,0,.12); }
+  .gtag { display: inline-block; padding: 1px 8px; border-radius: 999px; font: 800 .66rem/1.5 'Inter', system-ui; letter-spacing: .05em; text-transform: uppercase; vertical-align: 1px; }
+  .segw { position: relative; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; }
+  .segw > b { position: absolute; top: -4px; right: -6px; background: var(--text-main); color: #fff; font: 700 11px 'Inter', system-ui; border-radius: 9px; padding: 2px 6px; border: 2px solid #fff; }
+  .pin.segn { width: 30px; height: 30px; border-radius: 8px; transform: rotate(45deg); border-width: 3px; }
+  .pin.segn > i { transform: rotate(-45deg); display: flex; }
+  .pin.segn > i svg.i { width: 17px; height: 17px; stroke-width: 2.4; }
+  .pin.segn.mia { box-shadow: 0 0 0 4px var(--primary), 0 4px 14px rgba(0,0,0,.45); }
+  @keyframes segpulse { 0% { box-shadow: 0 0 0 0 rgba(220,38,38,.55), 0 2px 8px rgba(0,0,0,.35); } 80%, 100% { box-shadow: 0 0 0 16px rgba(220,38,38,0), 0 2px 8px rgba(0,0,0,.35); } }
+  @media (prefers-reduced-motion: no-preference) { .pin.segn.rosso { animation: segpulse 1.8s ease-out infinite; } }
+  .segw > .gl { position: absolute; bottom: -3px; left: -5px; min-width: 20px; height: 20px; border-radius: 6px; border: 2px solid #fff; display: flex; align-items: center; justify-content: center; font: 800 11px 'Inter', system-ui; box-shadow: 0 1px 4px rgba(0,0,0,.45); }
+  .ti svg.i { width: 16px; height: 16px; vertical-align: -3px; margin-right: 6px; color: var(--text-muted); }
+  .fchips { display: flex; gap: 6px; margin: 0 -4px 12px; padding: 0 4px 6px; overflow-x: auto; scrollbar-width: thin; } /* una riga che scorre: con tanti tipi non occupa mezza schermata */
+  .fchips button { flex: none; white-space: nowrap; min-height: 32px; padding: 4px 11px; font-size: .78rem; background: #fff; color: var(--text-main); border: 1px solid var(--border); }
+  .fchips button svg.i { width: 14px; height: 14px; margin-right: 4px; }
+  .fchips button[aria-pressed=true] { background: var(--primary-light); color: var(--primary); border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
+  .tipi { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; margin: 6px 0 12px; }
+  .tipi label { position: relative; cursor: pointer; }
+  .tipi input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+  .tipi .opt { display: flex; align-items: center; gap: 8px; padding: 9px 10px; border: 1px solid var(--border); border-radius: var(--radius-md); background: #fff; font-size: .82rem; font-weight: 600; line-height: 1.2; height: 100%; }
+  .tipi .opt svg.i { width: 20px; height: 20px; flex: none; color: var(--text-muted); }
+  .tipi input:checked + .opt { border-color: var(--primary); background: var(--primary-light); color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
+  .tipi input:checked + .opt svg.i { color: var(--primary); }
+  .tipi input:focus-visible + .opt { outline: 3px solid #93c5fd; }
+  .adesso { border-left: 6px solid var(--c); padding: 16px; }
+  .adesso .stat { display: inline-flex; align-items: center; gap: 6px; font-size: .8rem; font-weight: 700; color: var(--text-muted); margin-bottom: 8px; }
+  .adesso .tt { font-size: .82rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--text-muted); }
+  .adesso .nm { display: flex; align-items: center; gap: 10px; font-size: 1.4rem; font-weight: 800; line-height: 1.2; margin: 4px 0 6px; }
+  .adesso .nm .ti svg.i { width: 22px; height: 22px; }
+  .adesso .dett { margin: 8px 0 0; font-size: 1.02rem; }
+  .adesso .acts { flex-direction: column; align-items: stretch; margin-top: 14px; gap: 10px; }
+  .adesso .acts .big { min-height: 56px; font-size: 1.05rem; }
+  .adesso .ok { background: #15803d; border-color: #15803d; color: #fff; }
+  .adesso .ok:hover { background: #166534; }
+  /* postazione = luogo fisso (cerchio, sfondo bianco); emergenza = problema da risolvere (rombo, tinta della gravità) */
+  .kick { display: inline-block; font: 800 .64rem 'Inter', system-ui; letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted); margin-bottom: 4px; }
+  .segcard { background: color-mix(in srgb, var(--c) 9%, #fff); }
+  .segcard .kick { color: var(--text-main); }
+  .nb { display: inline-block; min-width: 18px; padding: 0 5px; margin-left: 4px; border-radius: 9px; background: #6b7280; color: #fff; font: 700 .72rem/18px 'Inter', system-ui; text-align: center; }
+  .nb.r { background: #dc2626; }
+  .top-acts [data-act=add-segn] { background: #dc2626; border-color: #dc2626; color: #fff; }
+  .maplegend { background: rgba(255,255,255,.95); border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,.25); padding: 8px 10px; font: 500 .78rem 'Inter', system-ui; color: var(--text-main); display: grid; gap: 4px; }
+  .maplegend button { display: flex; gap: 6px; align-items: center; background: none; border: 0; padding: 4px 6px; min-height: 30px; border-radius: 8px; font: inherit; color: inherit; cursor: pointer; text-align: left; }
+  .maplegend button[aria-pressed=true] { background: var(--primary-light); font-weight: 700; }
+  @media (max-width: 860px) { .maplegend small { display: none; } }
+  .maplegend .lc { width: 14px; height: 14px; border-radius: 50%; background: #2563eb; border: 2px solid #fff; box-shadow: 0 0 0 1px #6b7280; flex: none; }
+  .maplegend .lr { width: 12px; height: 12px; background: #f97316; transform: rotate(45deg); border: 2px solid #fff; box-shadow: 0 0 0 1px #6b7280; flex: none; border-radius: 2px; }
+  .fdotag { display: inline-flex; gap: 4px; align-items: center; background: #1e3a8a; color: #fff; border-radius: 6px; padding: 1px 7px; font: 700 .72rem 'Inter', system-ui; }
+  .pin.fdo { outline: 3px solid #1e3a8a; outline-offset: 2px; }
+  .legenda { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 0 0 12px; font-size: .78rem; color: var(--text-muted); align-items: center; }
+  .legenda span { display: inline-flex; gap: 5px; align-items: center; }
+  .segcard .head .t small { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
+  .cont { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 10px 0 0; padding: 8px 10px; background: var(--bg-body); border-radius: var(--radius-md); font-size: .88rem; }
+  .cont b { flex: 1; min-width: 0; }
+  .sug { background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: var(--radius-md); padding: 10px 12px; margin: 10px 0 0; font-size: .86rem; }
+  .sug > b { display: block; color: #166534; font-size: .78rem; text-transform: uppercase; letter-spacing: .05em; }
+  .sug .riga { display: flex; gap: 10px; align-items: center; margin-top: 8px; padding-top: 8px; border-top: 1px solid #dcfce7; }
+  .sug .riga:first-of-type { border-top: 0; padding-top: 0; }
+  .sug .riga > span { flex: 1; min-width: 0; } .sug small { display: block; color: var(--text-muted); }
+  .sug .riga button { flex: none; }
+  .segg { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden; margin: 12px 0 0; background: #fff; }
+  .segg button { min-width: 0; border: 0; border-radius: 0; background: #fff; color: var(--text-muted); min-height: 52px; padding: 7px 2px 6px; font-size: .72rem; font-weight: 600; justify-content: center; align-items: center; flex-direction: column; gap: 4px; box-shadow: inset 0 -4px 0 transparent; white-space: nowrap; }
+  .segg button + button { border-left: 1px solid var(--border); }
+  .segg button::before { content: attr(data-l); width: 22px; height: 22px; border-radius: 6px; background: var(--g); color: var(--k); font: 800 12px/22px 'Inter', system-ui; text-align: center; flex: none; }
+  .segg button:hover { background: var(--bg-body); }
+  .segg button[aria-pressed=true] { background: color-mix(in srgb, var(--g) 16%, #fff); color: var(--text-main); font-weight: 800; box-shadow: inset 0 -4px 0 var(--g); }
+  .segg button[aria-pressed=true]::before { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--g); }
+  .segcard .acts .ok, .leaflet-popup-content .acts .ok { background: #15803d; color: #fff; border-color: #15803d; }
+  .segcard .acts .ok:hover, .leaflet-popup-content .acts .ok:hover { background: #166534; }
+  .segcard .acts .sp { margin-left: auto; }
+  .gaiuto { margin: -4px 0 12px; font-size: .8rem; color: var(--text-muted); min-height: 2.4em; }
+  .choice .gopt { padding-left: 8px; }
   .pin.pc { width: 34px; height: 34px; border-width: 2px; box-shadow: 0 2px 8px rgba(0,0,0,.4); }
   .pin.pc svg { width: 18px; height: 18px; }
   .contact { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid #eef2f6; }
@@ -585,6 +658,7 @@ const ICON_SVG = {
   mappa: '<path d="M1 6v16l7-4 8 4 7-4V2l-7 4-8-4-7 4z"/><path d="M8 2v16M16 6v16"/>',
   persona: '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
   pin: '<path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>',
+  albero: '<path d="M12 22v-6M8.5 16h7a4 4 0 0 0 1.6-7.7A4.5 4.5 0 0 0 7.9 8.3 4 4 0 0 0 8.5 16z"/>',
   elimina: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/>',
   archivio: '<path d="M3 4h18v4H3zM5 8v12h14V8M10 12h4"/>',
   chiave: '<circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3 21 2M16 7l3 3M18.5 4.5l2 2"/>',
@@ -626,6 +700,26 @@ const NOMI_ICONE = { casa: 'Sede', comando: 'Comando', tenda: 'Campo', raccolta:
   protezione: 'Protezione civile', attrezzi: 'Officina', radio: 'Radio', acqua: 'Idraulico', ristoro: 'Ristoro', fuoco: 'Antincendio',
   pc: 'Sede COC', energia: 'Energia', cantiere: 'Transenna', pericolo: 'Pericolo', parcheggio: 'Parcheggio' };
 
+// segnalazioni dei cittadini: gravità con i colori dell'allerta (verde, giallo, arancione, rosso); sempre anche la lettera e il nome, il colore da solo non basta
+const GRAV = { verde: ['Verde', 'V', '#15803d', '#fff'], giallo: ['Giallo', 'G', '#facc15', '#422006'], arancione: ['Arancione', 'A', '#f97316', '#431407'], rosso: ['Rosso', 'R', '#dc2626', '#fff'] };
+// palette per chi ha problemi coi colori (daltonismo): tonalità distinguibili anche senza vedere il rosso e il verde, dal più chiaro al più scuro; con la lettera sui punti della mappa
+const GRAV_CB = { verde: ['Verde', 'V', '#009e73', '#000'], giallo: ['Giallo', 'G', '#f0e442', '#3b2f00'], arancione: ['Arancione', 'A', '#d55e00', '#fff'], rosso: ['Rosso', 'R', '#6b0f1a', '#fff'] };
+const gcol = (v) => (a11y.colori ? GRAV_CB : GRAV)[v];
+const GRAV_AIUTO = { rosso: 'Pericolo per le persone: intervento subito.', arancione: 'Danni in corso o persone in difficoltà: intervento a breve.', giallo: 'Disagio o rischio che cresce: da gestire.', verde: 'Da verificare, nessun pericolo immediato.' };
+const ORD_GRAV = ['rosso', 'arancione', 'giallo', 'verde'];
+// tipo: nome, icona, gravità di partenza (il COC la cambia), esempio per chi inserisce. Le chiavi sono quelle del server
+const TIPI_SEGN = {
+  persona: { n: 'Persona in difficoltà', i: 'persona', g: 'rosso', h: 'es. persona bloccata in auto, caduta, che sta male…' },
+  isolati: { n: 'Persone isolate o da evacuare', i: 'casa', g: 'arancione', h: 'es. famiglia con anziani circondata dall\'acqua…' },
+  allagamento: { n: 'Allagamento', i: 'acqua', g: 'giallo', h: 'es. acqua in cantina o nel garage, piano terra allagato…' },
+  strada: { n: 'Strada allagata o interrotta', i: 'cantiere', g: 'giallo', h: 'es. sottopasso pieno d\'acqua, strada chiusa…' },
+  argine: { n: 'Argine o corso d\'acqua', i: 'protezione', g: 'arancione', h: 'es. fiume che sale, infiltrazioni, argine che cede…' },
+  frana: { n: 'Frana o smottamento', i: 'pericolo', g: 'arancione', h: 'es. terreno che scivola, strada coperta dal fango…' },
+  albero: { n: 'Albero o ramo caduto', i: 'albero', g: 'giallo', h: 'es. albero sulla strada o su una casa, cavi a terra…' },
+  blackout: { n: 'Blackout', i: 'energia', g: 'giallo', h: 'es. senza luce da ore, quante famiglie, persone con apparecchi…' },
+  altro: { n: 'Altro', i: 'pin', g: 'giallo', h: 'descrivi cosa succede…' },
+};
+const tipoDi = (k) => TIPI_SEGN[k] || TIPI_SEGN.altro;
 const COLORI = ['#8d021f', '#c2410c', '#ca8a04', '#15803d', '#0e8a8a', '#1d4ed8', '#7e22ce', '#78350f', '#475569'];
 const STATI = {
   disponibile: ['Disponibile', '#16a34a'], impegnata: ['In intervento', '#ea580c'],
@@ -634,7 +728,7 @@ const STATI = {
 // ogni scheda tiene il suo login (un invito aperto in un'altra scheda non lo sostituisce); una scheda nuova riprende l'ultimo
 let token = sessionStorage.getItem('squadre-token') || localStorage.getItem('squadre-token');
 let state = null, map, markers = L.layerGroup(), addingBase = false, addingSede = false;
-let tab = localStorage.getItem('squadre-tab') || 'basi', vistaMappa = false;
+let tab = localStorage.getItem('squadre-tab') || 'segn', vistaMappa = false;
 const tabMappa = () => `<button role="tab" class="solo-mobile" aria-selected="${vistaMappa}" data-act="tab" data-id="mappa">${ico('mappa')}Mappa</button>`;
 // su smartphone mappa e pannello si alternano: le azioni "centra"/"tocca la mappa" portano alla mappa
 // tutte le postazioni e le squadre col GPS nello schermo (sul telefono la mappa è stretta)
@@ -822,6 +916,8 @@ function apriA11y() {
     <button type="button" class="light small" data-s="close">Chiudi</button></div>
     <p class="lbl" style="margin:14px 0 0">Grandezza del testo</p><div class="a11y-row tre">${[['Normale', 16], ['Grande', 21], ['Molto grande', 26]].map(([l, px], v) => sc('testo', v, `<span class="aa" style="font-size:${px}px" aria-hidden="true">A</span><small>${l}</small>`)).join('')}</div>
     <p class="lbl" style="margin:0">Contrasto</p><div class="a11y-row">${sc('contrasto', 0, 'Normale')}${sc('contrasto', 1, 'Alto')}</div>
+    <p class="lbl" style="margin:0">Colori delle segnalazioni</p><div class="a11y-row">${sc('colori', 0, 'Normali')}${sc('colori', 1, 'Per daltonismo')}</div>
+    <p class="muted" style="margin:0">«Per daltonismo» usa colori più distinguibili (dal più chiaro, verde, al più scuro, rosso) e scrive la lettera della gravità, V, G, A, R, su ogni punto della mappa.</p>
     <p class="muted" style="margin:0">Le scelte restano su questo dispositivo. ${matchMedia('(pointer: coarse)').matches
       ? 'Si può anche ingrandire con due dita e usare il lettore di schermo del telefono.' : 'Si può anche ingrandire tutta la pagina con Ctrl + e Ctrl − (Ctrl 0 per tornare normale) e usare il lettore di schermo del computer.'}</p></div>`;
   $('sheet').classList.add('on');
@@ -830,7 +926,7 @@ function apriA11y() {
 $('a11yBtn').onclick = apriA11y;
 $('sheet').addEventListener('click', (e) => {
   const b = e.target.closest('[data-act=a11y]');
-  if (b) { e.stopPropagation(); a11y[b.dataset.k] = +b.dataset.v; applicaA11y(); apriA11y(); }
+  if (b) { e.stopPropagation(); a11y[b.dataset.k] = +b.dataset.v; applicaA11y(); apriA11y(); if (state) render(); } // si ridisegna: i colori delle segnalazioni cambiano subito
 });
 applicaA11y();
 
@@ -857,6 +953,9 @@ async function start() {
       if (b) { b.title = `Sfondo: ${SFONDI[sfondo]} (tocca per cambiare)`; b.setAttribute('aria-label', b.title); b.setAttribute('aria-pressed', sfondo !== 'stradale'); }
     };
     markers.addTo(map);
+    const LegCtl = L.Control.extend({ onAdd() { const d = L.DomUtil.create('div', 'maplegend'); d.id = 'maplegend'; L.DomEvent.disableClickPropagation(d);
+      d.addEventListener('click', (e) => { const b = e.target.closest('button[data-m]'); if (b) { mostra = b.dataset.m; renderMarkers(); } }); return d; } });
+    new LegCtl({ position: 'bottomright' }).addTo(map);
     map.on('click', onMapClick);
     map.on('popupopen', () => { popupAperto = true; }).on('popupclose', () => { popupAperto = false; });
     // pulsanti tondi come nella mappa di CastelSafe
@@ -913,7 +1012,8 @@ function notifiche(st) {
   const ids = st.ruolo === 'coc' ? st.richieste.filter((r) => !r.gestita).map((r) => r.id) : st.messaggi.filter((m) => !m.letto).map((m) => m.id);
   const nuovi = noti ? ids.filter((i) => !noti.has(i)) : [];
   noti = new Set([...(noti || []), ...ids]);
-  if (nuovi.length) { beep(); toast(st.ruolo === 'coc' ? 'Nuova richiesta da una squadra' : 'Nuovo messaggio dal COC'); }
+  const rientri = st.ruolo === 'coc' ? st.richieste.filter((r) => nuovi.includes(r.id) && r.tipo === 'rientro') : [];
+  if (nuovi.length) { beep(); toast(rientri.length ? `${rientri.map((r) => r.squadra).join(', ')}: intervento concluso, decidi dove mandarla` : st.ruolo === 'coc' ? 'Nuova richiesta da una squadra' : 'Nuovo messaggio dal COC'); }
 }
 let actx;
 function beep() {
@@ -933,7 +1033,21 @@ function beep() {
 const cocPost = () => ({ id: 'coc', coc: true, nome: state.coc.sede_nome || 'Sede COC', note: state.coc.sede_indirizzo,
   lat: state.coc.sede_lat, lon: state.coc.sede_lon, icona: 'pc', colore: '#ff6600' });
 const postazioni = () => [cocPost(), ...state.postazioni];
-const base = (id) => postazioni().find((p) => p.id === id);
+const segn = () => state.segnalazioni || [];
+const segnAperte = () => segn().filter((g) => g.stato === 'aperta').sort((a, b) => ORD_GRAV.indexOf(a.gravita) - ORD_GRAV.indexOf(b.gravita) || b.t - a.t);
+const segnNome = (g) => `${tipoDi(g.tipo).n} · ${g.indirizzo || 'senza indirizzo'}`;
+const segnTitolo = (g) => `<span class="ti">${ico(tipoDi(g.tipo).i)}</span>${esc(segnNome(g))}`; // titolo con l'icona del tipo
+const FDO = ['Carabinieri', 'Polizia Locale', 'Polizia di Stato', 'Guardia di Finanza', "Altre forze dell'ordine"]; // come in server.py
+let mostra = 'tutto'; // cosa si vede sulla mappa: tutto | emergenze | postazioni
+let altroAperto = false; // il riquadro «Altro» della squadra resta com'è dopo ogni aggiornamento
+let filtroSegn = null; // tipo mostrato nell'elenco (null = tutti)
+const gbadge = (g, px = 22) => `<span class="gbadge" style="background:${gcol(g.gravita)[2]};color:${gcol(g.gravita)[3]};width:${px}px;height:${px}px;font-size:${Math.round(px * .55)}px" aria-hidden="true">${GRAV[g.gravita][1]}</span>`;
+const gtag = (g) => `<span class="gtag" style="background:${gcol(g.gravita)[2]};color:${gcol(g.gravita)[3]}">${GRAV[g.gravita][0]}</span>`;
+// i quattro livelli come un solo comando: quello attuale pieno, gli altri tratteggiati dal colore
+const gSeg = (g) => `<div class="segg" role="group" aria-label="Gravità">${ORD_GRAV.map((v) => `<button type="button" data-act="segn-grav" data-id="${g.id}" data-v="${v}" data-l="${GRAV[v][1]}" aria-pressed="${v === g.gravita}" title="${esc(GRAV_AIUTO[v])}" style="--g:${gcol(v)[2]};--k:${gcol(v)[3]}">${GRAV[v][0]}</button>`).join('')}</div>`;
+// una segnalazione è una destinazione come una postazione: le squadre ci vanno, ci arrivano e ne ripartono con gli stessi automatismi
+const segnBase = (g) => ({ id: g.id, segn: true, gravita: g.gravita, nome: segnNome(g), note: g.testo, colore: gcol(g.gravita)[2], icona: 'pericolo', lat: g.lat, lon: g.lon, contatto: g.contatto });
+const base = (id) => postazioni().find((p) => p.id === id) || ((g) => g && segnBase(g))(segn().find((x) => x.id === id));
 const squadra = (id) => state.squadre.find((s) => s.id === id);
 const gmaps = (p) => `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lon}`;
 const inviteUrl = (s) => `${location.origin}${location.pathname}?codice=${s.codice}`;
@@ -1021,22 +1135,51 @@ function pinIcon(p, count) {
     html: `<div class="pin mia" style="background:${esc(p.colore)}">${p.coc ? PC_SVG : ico(p.icona)}<span class="pin-lbl">La vostra postazione</span></div>` });
   const altra = state.ruolo === 'squadra' ? ' altra' : '';
   return L.divIcon({ className: '', iconSize: [38, 38], iconAnchor: [19, 19], popupAnchor: [0, -19],
-    html: `<div class="pin${altra}" style="background:${esc(p.colore)}">${ico(p.icona)}${count ? `<b>${count}</b>` : ''}</div>` });
+    html: `<div class="pin${altra}${p.fdo ? ' fdo' : ''}" style="background:${esc(p.colore)}">${ico(p.icona)}${count ? `<b>${count}</b>` : ''}</div>` });
+}
+
+function aggiornaLegenda() {
+  const d = document.getElementById('maplegend'); if (!d) return;
+  const coc = state.ruolo === 'coc', v = (m) => `aria-pressed="${mostra === m}"`;
+  d.innerHTML = coc ? `<button type="button" data-m="tutto" ${v('tutto')}>Mostra tutto</button>
+    <button type="button" data-m="postazioni" ${v('postazioni')}><span class="lc"></span>Postazioni <small class="muted">dove stanno le squadre</small></button>
+    <button type="button" data-m="emergenze" ${v('emergenze')}><span class="lr"></span>Emergenze <small class="muted">colore = gravità</small></button>`
+    : `<span style="display:flex;gap:6px;align-items:center"><span class="lc"></span>Postazione</span><span style="display:flex;gap:6px;align-items:center"><span class="lr"></span>Emergenza</span>`;
 }
 
 function renderMarkers() {
   markers.clearLayers();
-  for (const p of postazioni()) {
+  aggiornaLegenda();
+  for (const p of mostra === 'emergenze' ? [] : postazioni()) {
     const sq = inBase(p.id);
     const altre = state.ruolo === 'coc' ? state.squadre.filter((s) => s.postazione_id !== p.id && s.stato !== 'fuori') : []; // le fuori servizio non si assegnano
     const html = `<div class="head">${p.coc ? pcBadge(32) : `<span class="ico" style="--c:${esc(p.colore)};width:32px;height:32px">${ico(p.icona)}</span>`}
         <div class="t"><b>${esc(p.nome)}</b><small>${p.coc ? 'Sede COC · ' : ''}${sq.length ? plur(sq.length, 'squadra', 'squadre') + ' · ' + plur(persone(sq), 'persona', 'persone') : 'nessuna squadra'}</small></div></div>
+      ${p.fdo ? `<p style="margin:6px 0 0"><span class="fdotag">${esc(p.fdo)}</span> <small class="muted">presidiata</small></p>` : ''}
       ${p.note ? `<p class="muted" style="margin:6px 0 0">${esc(p.note)}</p>` : ''}
       <ul class="pl">${sq.map((s) => `<li>${dot(s)} ${state.ruolo === 'coc' ? `<button type="button" class="vnome" data-act="open-sq" data-id="${s.id}" title="Apri la scheda della squadra">${esc(s.nome)}</button>` : esc(s.nome)} <span class="muted">· ${nMembri(s)} pers.</span></li>`).join('')}</ul>
       ${altre.length ? `<select data-assign="${p.id}" aria-label="Assegna una squadra a questa postazione"><option value="">+ Assegna una squadra qui…</option>${altre.map((s) => `<option value="${s.id}">${esc(s.nome)}${s.postazione_id ? ' (da ' + esc(base(s.postazione_id)?.nome) + ')' : ''}</option>`).join('')}</select>` : ''}
       <div class="acts">${btn.maps(p)}${p.coc && state.ruolo !== 'coc' ? btn.tel(state.coc.telefono, 'Sala') : ''}${btn.act('qr-base', p.id, 'qr', 'QR')}</div>`;
-    const icon = p.coc && !miaPost(p) ? L.divIcon({ className: '', iconSize: [34, 34], iconAnchor: [17, 17], popupAnchor: [0, -17], html: `<div class="pin pc">${PC_SVG}</div>` }) : pinIcon(p, persone(sq));
+    const icon = p.coc && !miaPost(p) ? L.divIcon({ className: '', iconSize: [34, 34], iconAnchor: [17, 17], popupAnchor: [0, -17], html: `<div class="pin pc">${PC_SVG}${persone(sq) ? `<b>${persone(sq)}</b>` : ''}</div>` }) : pinIcon(p, persone(sq));
     L.marker([p.lat, p.lon], { title: p.nome, icon, zIndexOffset: miaPost(p) ? 3000 : p.coc ? 1000 : 0 }).bindPopup(html).addTo(markers);
+  }
+  for (const g of mostra === 'postazioni' ? [] : segnAperte()) {
+    const sq = inBase(g.id), coc = state.ruolo === 'coc', mia = state.ruolo === 'squadra' && state.squadre[0].postazione_id === g.id;
+    const altre = coc ? state.squadre.filter((s) => s.postazione_id !== g.id && s.stato !== 'fuori') : [];
+    const cons = (g.suggerimenti || []).map((x) => ({ ...x, s: altre.find((s) => s.id === x.sid) })).filter((x) => x.s);
+    const resto = altre.filter((s) => !cons.some((x) => x.sid === s.id));
+    const opz = (s, extra = '') => `<option value="${s.id}">${esc(s.nome)}${extra}${s.postazione_id ? ' (da ' + esc(base(s.postazione_id)?.nome) + ')' : ''}</option>`;
+    const html = `<div class="head">${gbadge(g, 32)}<div class="t"><b>${segnTitolo(g)}</b><small>${gtag(g)} ${fa(g.t)}</small></div></div>
+      ${g.testo ? `<p class="muted" style="margin:6px 0 0">${esc(g.testo)}</p>` : ''}
+      ${g.contatto?.nome || g.contatto?.telefono ? `<div class="cont" style="margin-top:8px">${ico('persona')}<b>${esc(g.contatto.nome || 'Cittadino')}</b>${btn.tel(g.contatto.telefono, 'Chiama', 'small')}</div>` : ''}
+      <ul class="pl">${sq.map((s) => `<li>${dot(s)} ${coc ? `<button type="button" class="vnome" data-act="open-sq" data-id="${s.id}" title="Apri la scheda della squadra">${esc(s.nome)}</button>` : esc(s.nome)} <span class="muted">· ${stato(s)[0]}</span></li>`).join('')}</ul>
+      ${altre.length ? `<select data-assign="${g.id}" aria-label="Manda una squadra qui"><option value="">+ Manda una squadra qui…</option>
+        ${cons.length ? `<optgroup label="Consigliate">${cons.map((x) => opz(x.s, ' — ' + x.motivo)).join('')}</optgroup><optgroup label="Altre">${resto.map((s) => opz(s)).join('')}</optgroup>` : resto.map((s) => opz(s)).join('')}</select>` : ''}
+      ${coc ? gSeg(g) : ''}
+      <div class="acts">${btn.maps(g)}${coc ? btn.act('segn-ris', g.id, 'check', 'Risolta', 'ok') : !mia && state.squadre[0].stato !== 'fuori' ? btn.act('q-vado', g.id, 'pin', 'Ci vado') : ''}</div>`;
+    const icon = L.divIcon({ className: '', iconSize: [44, 44], iconAnchor: [22, 22], popupAnchor: [0, -22],
+      html: `<div class="segw"><div class="pin segn ${g.gravita}${mia ? ' mia' : ''}" style="background:${gcol(g.gravita)[2]};color:${gcol(g.gravita)[3]}" aria-hidden="true"><i>${ico(tipoDi(g.tipo).i)}</i></div>${sq.length ? `<b>${sq.length}</b>` : ''}${a11y.colori ? `<span class="gl" style="background:${gcol(g.gravita)[2]};color:${gcol(g.gravita)[3]}">${GRAV[g.gravita][1]}</span>` : ''}</div>` });
+    L.marker([g.lat, g.lon], { title: `${GRAV[g.gravita][0]}: ${segnNome(g)}`, icon, zIndexOffset: 500 + (3 - ORD_GRAV.indexOf(g.gravita)) * 100 + (mia ? 2000 : 0) }).bindPopup(html, { maxWidth: 300, autoPanPadding: [70, 70] }).addTo(markers); // il margine tiene il riquadro lontano dai pulsanti della mappa
   }
   // in trasferimento: linea blu tratteggiata dal punto di partenza (A) alla postazione (B), con una freccia a metà
   const rotte = [];
@@ -1093,6 +1236,25 @@ async function onMapClick(e) {
     await api('PUT', 'coc', { sede_lat: lat, sede_lon: lng, sede_indirizzo: await indirizzoOSM(lat, lng) });
     mostraMappa(false); return reload();
   }
+  if (addingBase === 'segn') {
+    addingBase = false; document.body.classList.remove('adding');
+    const { lat, lng } = e.latlng;
+    render(); // toglie l'avviso «tocca la mappa» dietro al modulo
+    sheet = { segn: { lat, lon: lng } };
+    sheetForm('segn', 'Nuova emergenza', 'Compila quello che sai: il telefono del cittadino lo vede solo la squadra che mandi.', `
+      <span class="lbl">Che cosa è successo</span>
+      <div class="tipi" role="radiogroup" aria-label="Tipo di segnalazione">${Object.entries(TIPI_SEGN).map(([k, v]) => `<label><input type="radio" name="tipo" value="${k}" ${k === 'allagamento' ? 'checked' : ''}><span class="opt">${ico(v.i)}${esc(v.n)}</span></label>`).join('')}</div>
+      <span class="lbl">Gravità</span>
+      <div class="choice" role="radiogroup" aria-label="Gravità">${ORD_GRAV.map((v) => `<label><input type="radio" name="gravita" value="${v}" ${v === 'giallo' ? 'checked' : ''}><span class="opt gopt">${gbadge({ gravita: v }, 20)}${GRAV[v][0]}</span></label>`).join('')}</div>
+      <p class="gaiuto" data-gaiuto aria-live="polite">${GRAV_AIUTO.giallo}</p>
+      <label>Cosa succede (facoltativo)<textarea name="testo" rows="3" placeholder="${esc(TIPI_SEGN.allagamento.h)}"></textarea></label>
+      <label>Indirizzo<input name="indirizzo" placeholder="via e numero"></label>
+      <label>Cittadino<input name="nome" placeholder="nome (facoltativo)"></label>
+      <label>Telefono<input name="telefono" type="tel" inputmode="tel" placeholder="facoltativo"></label>`, 'Registra');
+    $('sheet').querySelector('textarea')?.focus();
+    indirizzoOSM(lat, lng).then((ind) => { const i = $('sheet').querySelector('[name=indirizzo]'); if (i && !i.value) i.value = ind; });
+    return;
+  }
   if (!addingBase) return;
   addingBase = false; document.body.classList.remove('adding');
   const n = state.postazioni.length + 1;
@@ -1114,10 +1276,11 @@ function render() {
   const y = $('content').scrollTop;
   let html;
   if (state.ruolo === 'coc') {
-    const t = [['basi', 'pin', `Postazioni (${postazioni().length})`], ['squadre', 'raccolta', `Squadre (${state.squadre.length})`], ['coc', 'phone', 'COC'], ['diario', 'doc', 'Diario']];
+    const ns = segnAperte().length, rosse = segnAperte().some((g) => g.gravita === 'rosso');
+    const t = [['segn', 'pericolo', `Emergenze${ns ? `<span class="nb${rosse ? ' r' : ''}" aria-label="${ns} aperte">${ns}</span>` : ''}`], ['basi', 'pin', `Postazioni (${postazioni().length})`], ['squadre', 'raccolta', `Squadre (${state.squadre.length})`], ['coc', 'phone', 'COC'], ['diario', 'doc', 'Diario']];
     $('tabs').hidden = false; $('tabs').className = 'tabs';
     $('tabs').innerHTML = t.map(([id, i, l]) => `<button role="tab" aria-selected="${!vistaMappa && tab === id}" data-act="tab" data-id="${id}">${ico(i)}${l}</button>`).join('') + tabMappa();
-    html = richiesteAperte() + ({ basi: viewBasi, squadre: viewSquadre, coc: viewCoc, diario: viewDiario }[tab] || viewBasi)();
+    html = richiesteAperte() + ({ basi: viewBasi, segn: viewSegn, squadre: viewSquadre, coc: viewCoc, diario: viewDiario }[tab] || viewBasi)();
   } else {
     $('tabs').hidden = false; $('tabs').className = 'tabs solo-mobile';
     $('tabs').innerHTML = `<button role="tab" aria-selected="${!vistaMappa}" data-act="tab" data-id="mia">${ico('persona')}La squadra</button>` + tabMappa();
@@ -1127,14 +1290,16 @@ function render() {
       ${nuovi.map((m) => `<div class="card msgnew" role="alert"><div class="head"><span class="ico" style="--c:#f59e0b">${ico('msg')}</span>
         <div class="t"><b>Messaggio dal COC</b><small>${ora(m.t)}${m.a ? '' : ' · a tutte le squadre'}</small></div></div>
         <p class="testo">${esc(m.testo)}</p><div class="acts">${btn.act('letto', m.id, 'check', 'Ricevuto', 'btn big')}</div></div>`).join('')}
-      <div class="top-acts" title="Squadra, postazione e contatti del COC da salvare o stampare: serve anche senza rete">${btn.act('scheda', s.id, 'stampa', 'Scheda PDF (offline)')}</div>
-      <div class="card quick">${dot(s)}<div class="t"><small>Stato della squadra</small><b>${esc(stato(s)[0])}</b></div>${btn.act('q-stato', s.id, '', 'Cambia stato', '')}</div>
-      <h3 class="sect">La tua postazione assegnata</h3>${postazioneHero(p)}
+      ${faiAdesso(s, p)}
       ${gpsCard(s)}
-      <h3 class="sect">Chiedi al COC</h3>${richiesteSquadra()}
-      <h3 class="sect">Contatti COC</h3>${cocCards(false)}
-      <h3 class="sect">La tua squadra</h3>${squadraCard(s)}
-      ${letti.length ? `<h3 class="sect">Messaggi ricevuti</h3><div class="card">${letti.map((m) => `<div class="voce riga"><time>${ora(m.t)}</time><div>${esc(m.testo)}</div></div>`).join('')}</div>` : ''}
+      <h3 class="sect">Hai bisogno di qualcosa?</h3>${richiesteSquadra()}
+      <details class="card arch altro" ${altroAperto ? 'open' : ''}><summary class="head">${ico('persona')}<div class="t"><b>Altro</b><small>Stato, contatti, la vostra squadra</small></div><span class="chev">${ico('giu')}</span></summary>
+        <div class="top-acts" title="Squadra, postazione e contatti del COC da salvare o stampare: serve anche senza rete">${btn.act('scheda', s.id, 'stampa', 'Scheda PDF (offline)')}${s.stato === 'fuori' ? '' : btn.act('q-post', s.id, 'pin', 'Cambia postazione')}</div>
+        <div class="card quick">${dot(s)}<div class="t"><small>Stato della squadra</small><b>${esc(stato(s)[0])}</b></div>${btn.act('q-stato', s.id, '', 'Cambia stato', '')}</div>
+        <h3 class="sect">Contatti COC</h3>${cocCards(false)}
+        <h3 class="sect">La tua squadra</h3>${squadraCard(s)}
+        ${letti.length ? `<h3 class="sect">Messaggi ricevuti</h3><div class="card">${letti.map((m) => `<div class="voce riga"><time>${ora(m.t)}</time><div>${esc(m.testo)}</div></div>`).join('')}</div>` : ''}
+      </details>
 `;
     okMsg = null;
   }
@@ -1142,26 +1307,40 @@ function render() {
   $('content').scrollTop = y;
 }
 
-function postazioneHero(p) {
-  if (!p) return `<div class="card"><div class="head"><div class="t"><b>Nessuna postazione assegnata</b>
-    <small>Attendi indicazioni o chiama la sala operativa</small></div></div>
-    ${state.squadre[0].stato === 'fuori' ? '' : `<div class="acts">${btn.act('q-post', state.squadre[0].id, 'pin', 'Scegli la postazione')}</div>`}</div>`;
-  const altre = inBase(p.id).filter((x) => x.id !== state.squadre[0].id);
-  return `<div class="card base hero" style="--c:${esc(p.colore)}">
-    <div class="head"><span class="ico">${p.coc ? PC_SVG : ico(p.icona)}</span><div class="t"><b>${esc(p.nome)}</b>${p.coc ? '<small>Sede COC</small>' : ''}</div></div>
-    ${p.note ? `<p class="note">${esc(p.note)}</p>` : ''}
-    <div class="acts">${btn.maps(p, 'big')}</div>
-    ${state.squadre[0].stato === 'trasferimento' ? (gpsWatch === null ? `<div class="acts" style="margin-top:6px">${btn.act('arrivata', state.squadre[0].id, 'check', 'Postazione raggiunta', 'big')}</div>`
-      : '<p class="muted" style="margin:8px 0 0">Con il GPS acceso, all\'arrivo lo stato passa da solo a In intervento.</p>') : ''}
-    <div class="acts" style="margin-top:6px">${btn.act('go', p.id, 'centra', 'Centra sulla mappa')}${btn.act('qr-base', p.id, 'qr', 'QR posizione')}${state.squadre[0].stato === 'fuori' ? '' : btn.act('q-post', state.squadre[0].id, 'pin', 'Cambia postazione')}</div>
-    ${altre.length ? `<p class="muted" style="margin:12px 0 0">Con voi: ${altre.map((x) => `${dot(x)} ${esc(x.nome)}`).join(' &nbsp; ')}</p>` : ''}</div>`;
+// la squadra vede UNA cosa: cosa fare adesso, con pochi pulsanti grandi (i volontari sono spesso poco pratici di telefono)
+function faiAdesso(s, p) {
+  const sala = state.coc.telefono ? btn.tel(state.coc.telefono, 'Chiama la sala operativa', 'light big') : '';
+  const riga = (t, nome, extra = '') => `<div class="tt">${t}</div><div class="nm">${nome}</div>${extra}`;
+  let corpo, c = '#64748b';
+  if (s.stato === 'fuori') {
+    corpo = riga('Siete fuori servizio', 'Quando iniziate, toccate il pulsante', '')
+      + (s.membri.length ? `<div class="acts"><button type="button" class="big ok" data-act="pres" data-id="${s.id}" data-nome="*" data-az="entra">${ico('check')}Iniziamo il servizio</button></div>` : '') + `<div class="acts">${sala}</div>`;
+  } else if (!p) {
+    corpo = riga('Nessuna destinazione', 'Aspettate indicazioni dalla sala operativa') + `<div class="acts">${sala}</div>`;
+  } else {
+    c = p.colore;
+    const viaggio = s.stato === 'trasferimento', sulPosto = s.stato === 'impegnata';
+    const altre = inBase(p.id).filter((x) => x.id !== s.id);
+    const nome = p.segn ? segnTitolo({ ...segn().find((g) => g.id === p.id) }) : esc(p.nome);
+    const dettagli = p.segn ? `<p class="dett">${gtag(p)} ${esc(p.note || '')}</p>${p.contatto?.nome || p.contatto?.telefono ? `<div class="cont">${ico('persona')}<b>${esc(p.contatto.nome || 'Cittadino')}</b>${btn.tel(p.contatto.telefono, 'Chiama il cittadino', 'small')}</div>` : ''}`
+      : p.note ? `<p class="dett">${esc(p.note)}</p>` : '';
+    let azioni;
+    if (viaggio) azioni = `${btn.maps(p, 'big')}${btn.act('arrivata', s.id, 'check', 'Siamo arrivati', 'big ok')}${gpsWatch !== null ? '<p class="muted" style="margin:0">Con il GPS acceso l\'arrivo si segna da solo.</p>' : ''}`;
+    else if (sulPosto) azioni = state.richieste.some((r) => r.tipo === 'rientro' && !r.gestita)
+      ? `<p class="dett">${ico('check')}Avvisato il COC: aspettate indicazioni.</p>${btn.maps(p, 'big light')}`
+      : `${btn.act('rientro', s.id, 'casa', 'Abbiamo finito: rientriamo', 'big ok')}${btn.maps(p, 'big light')}`;
+    else azioni = `${p.coc ? '' : btn.maps(p, 'big light')}${sala}`;
+    corpo = riga(viaggio ? 'Andate a' : sulPosto ? 'Siete sul posto' : p.coc ? 'Siete alla sede' : 'Siete a', nome, dettagli)
+      + `<div class="acts">${azioni}</div>${altre.length ? `<p class="muted" style="margin:10px 0 0">Con voi: ${altre.map((x) => `${dot(x)} ${esc(x.nome)}`).join(' &nbsp; ')}</p>` : ''}`;
+  }
+  return `<div class="card adesso" style="--c:${esc(c)}"><div class="stat">${dot(s)}${esc(stato(s)[0])}</div>${corpo}</div>`;
 }
 
 // modifica di un singolo campo: matita accanto al dato, si apre un piccolo pannello
 const CAMPI = {
   coc: { sede_nome: 'Nome della sede', sede_indirizzo: 'Indirizzo della sede', capo_nome: 'Nome del responsabile', capo_ruolo: 'Ruolo del responsabile',
     capo_telefono: 'Telefono del responsabile', capo_email: 'Email del responsabile', gestore: 'Referente sala operativa',
-    telefono: 'Telefono sala operativa', radio: 'Radio / canale', note: 'Note per le squadre', contatti: 'Numeri utili' },
+    telefono: 'Telefono sala operativa', radio: 'Radio / canale', note: 'Note per le squadre', contatti: 'Numeri utili', fdo_contatti: "Contatti forze dell'ordine" },
   sq: { nome: 'Nome squadra', codice_id: 'Codice identificativo', tipologia: 'Tipologia associazione', provenienza: 'Provenienza (comune)', capo: 'Caposquadra', telefono: 'Telefono del caposquadra',
     membri: 'Persone', mezzi: 'Mezzi', attrezzi: 'Attrezzi' },
 };
@@ -1171,21 +1350,22 @@ const valore = (id, k) => (id === 'coc' ? state.coc : squadra(id))[k];
 const pathOf = (id) => id === 'coc' ? 'coc' : state.ruolo === 'coc' ? 'squadre/' + id : 'mia-squadra';
 const pen = (id, k) => `<button type="button" class="pen" data-act="ef" data-id="${id}" data-k="${k}" title="Modifica" aria-label="Modifica ${etichetta(id, k)}">${ico('modifica')}</button>`;
 const riga = (id, k, label, val) => `<dt>${label}</dt><dd class="f"><span>${val}</span>${pen(id, k)}</dd>`;
-const comeTesto = (k, v) => k === 'contatti' ? v.map((c) => (c.nome ? c.nome + ': ' : '') + c.telefono).join('\n')
+const CONT = ['contatti', 'fdo_contatti']; // elenchi «Nome: numero»
+const comeTesto = (k, v) => CONT.includes(k) ? v.map((c) => (c.nome ? c.nome + ': ' : '') + c.telefono).join('\n')
   : Array.isArray(v) ? v.join('\n') : String(v ?? '');
-const daTesto = (k, t) => k === 'contatti' ? lines(t).map((l) => {
+const daTesto = (k, t) => CONT.includes(k) ? lines(t).map((l) => {
     const i = l.lastIndexOf(':');
     return i < 0 ? { nome: '', telefono: l } : { nome: l.slice(0, i).trim(), telefono: l.slice(i + 1).trim() };
   }) : LISTE.includes(k) ? lines(t) : String(t).trim();
 
 function openField(id, k) {
-  const area = k === 'note' || k === 'contatti' || LISTE.includes(k);
+  const area = k === 'note' || CONT.includes(k) || LISTE.includes(k);
   const type = { telefono: 'tel', capo_telefono: 'tel', capo_email: 'email' }[k] || 'text';
-  const aiuto = k === 'contatti' ? 'Uno per riga, nella forma «Nome: numero».' : LISTE.includes(k) ? 'Uno per riga.' : '';
+  const aiuto = CONT.includes(k) ? 'Uno per riga, nella forma «Nome: numero».' : LISTE.includes(k) ? 'Uno per riga.' : '';
   const v = esc(comeTesto(k, valore(id, k)));
   sheet = { edit: k, sid: id };
   const esempio = { membri: 'es.\nMario Rossi\nGiulia Bianchi', mezzi: 'es.\nPick-up 4x4\nCarrello torre faro', attrezzi: 'es.\nMotopompa\nGeneratore',
-    contatti: 'es.\nPolizia locale: 0423 000000', note: 'es. Parcheggiate sul retro, ingresso dal cancello verde' }[k] || '';
+    contatti: 'es.\nPolizia locale: 0423 000000', fdo_contatti: 'es.\nCarabinieri caserma: 0423 000000\nComandante Rossi: 333 0000000', note: 'es. Parcheggiate sul retro, ingresso dal cancello verde' }[k] || '';
   // tastiera giusta: maiuscole per i nomi, niente suggerimenti di dati personali del browser, "Fatto" per confermare
   const cap = ['nome', 'capo', 'capo_nome', 'gestore', 'membri', 'sede_nome', 'provenienza'].includes(k) ? 'words' : 'sentences';
   const attr = `name="v" aria-labelledby="sheetTitle" autocomplete="off" autocapitalize="${type === 'text' || area ? cap : 'off'}" placeholder="${esc(esempio)}"`;
@@ -1223,12 +1403,50 @@ function sqDiff(old, d) {
 
 function viewBasi() {
   const senza = state.squadre.filter((s) => !s.postazione_id), fuori = senza.filter((s) => s.stato === 'fuori').length, daAss = senza.length - fuori; // le fuori servizio non si assegnano
-  return `${addingBase
+  return `${addingBase === true
       ? `<p class="hint" role="status">${ico('pin')}Clicca sulla mappa nel punto della nuova postazione ${btn.act('cancel-add', '', '', 'Annulla')}</p>`
       : `<div class="top-acts">${btn.act('add-base', '', 'piu', 'Aggiungi postazione', '')}</div>`}
     ${postazioni().map((p) => baseCard(p, true)).join('')}
     <div class="card${senza.length ? '' : ' vuota-m'}"><div class="head"><div class="t"><b>Senza postazione</b><small>${[daAss ? plur(daAss, 'squadra', 'squadre') + ' da assegnare' : '', fuori ? fuori + ' fuori servizio' : ''].filter(Boolean).join(' · ') || 'tutte le squadre hanno una postazione'}</small></div></div>
     <div class="zone" data-zone="">${senza.map(chip).join('')}</div></div>`;
+}
+
+function filtriSegn() { // un tasto per ogni tipo presente: serve solo quando i tipi sono più d'uno
+  const n = {}; segnAperte().forEach((g) => { n[g.tipo] = (n[g.tipo] || 0) + 1; });
+  const tipi = Object.keys(TIPI_SEGN).filter((k) => n[k]);
+  if (tipi.length < 2) { filtroSegn = null; return ''; }
+  if (filtroSegn && !n[filtroSegn]) filtroSegn = null;
+  return `<div class="fchips" role="group" aria-label="Filtra per tipo"><button type="button" data-act="filtro-segn" data-id="" aria-pressed="${!filtroSegn}">Tutte (${segnAperte().length})</button>
+    ${tipi.map((k) => `<button type="button" data-act="filtro-segn" data-id="${k}" aria-pressed="${filtroSegn === k}">${ico(TIPI_SEGN[k].i)}${esc(TIPI_SEGN[k].n)} (${n[k]})</button>`).join('')}</div>`;
+}
+
+function viewSegn() {
+  const chiuse = segn().filter((g) => g.stato === 'risolta').sort((x, y) => (y.t_chiusa || 0) - (x.t_chiusa || 0)).slice(0, 20);
+  return `${addingBase === 'segn'
+      ? `<p class="hint" role="status">${ico('pin')}Tocca la mappa nel punto dell'emergenza ${btn.act('cancel-add', '', '', 'Annulla')}</p>`
+      : `<div class="top-acts">${btn.act('add-segn', '', 'piu', 'Nuova emergenza', '')}</div>`}
+    <div class="legenda" aria-label="Scala di gravità, come i livelli di allerta">${ORD_GRAV.map((v) => `<span>${gbadge({ gravita: v }, 18)}${GRAV[v][0]}</span>`).join('')}</div>
+    ${filtriSegn()}
+    ${segnAperte().filter((g) => !filtroSegn || g.tipo === filtroSegn).map(segnCard).join('') || '<p class="muted">Nessuna emergenza aperta.</p>'}
+    ${chiuse.length ? `<details class="card arch"><summary class="head">${ico('archivio')}<div class="t"><b>Risolte (${chiuse.length})</b><small>Le ultime chiuse</small></div><span class="chev">${ico('giu')}</span></summary>
+      ${chiuse.map((g) => `<div class="voce riga"><time>${ora(g.t_chiusa)}</time><div>${gbadge(g, 16)} ${esc(segnNome(g))}${g.affidata ? ` <span class="fdotag">${esc(g.affidata)}</span>` : ''}</div></div>`).join('')}</details>` : ''}`;
+}
+
+function segnCard(g) {
+  const sq = inBase(g.id), cons = g.suggerimenti || [];
+  const altre = state.squadre.filter((s) => s.postazione_id !== g.id && s.stato !== 'fuori');
+  return `<div class="card base segcard" style="--c:${gcol(g.gravita)[2]}" data-card="${g.id}">
+    <span class="kick">Emergenza · ${GRAV[g.gravita][0]}</span>
+    <div class="head">${gbadge(g, 36)}<div class="t"><b>${segnTitolo(g)}</b><small>${gtag(g)}<span>${fa(g.t)}${sq.length ? ' · ' + plur(sq.length, 'squadra', 'squadre') : ''}</span></small></div></div>
+    ${g.testo ? `<p style="margin:10px 0 0">${esc(g.testo)}</p>` : ''}
+    ${g.contatto?.nome || g.contatto?.telefono ? `<div class="cont">${ico('persona')}<b>${esc(g.contatto.nome || 'Cittadino')}</b>${btn.tel(g.contatto.telefono, 'Chiama', 'small')}</div>` : ''}
+    ${sq.length ? `<div class="zone" data-zone="${g.id}" style="margin-top:10px">${sq.map(chip).join('')}</div>` : ''}
+    ${cons.length ? `<div class="sug"><b>★ Squadre consigliate</b>${cons.map((x, i) => `<div class="riga"><span><b>${esc(x.nome)}</b><small>${esc(x.motivo)}</small></span>
+      <button type="button" class="small${i ? ' light' : ''}" data-act="manda" data-id="${g.id}" data-v="${x.sid}">Manda qui</button></div>`).join('')}</div>` : ''}
+    ${altre.length ? `<select data-assign="${g.id}" aria-label="Manda un'altra squadra qui" style="margin-top:10px"><option value="">+ Manda un'altra squadra…</option>${altre.map((s) => `<option value="${s.id}">${esc(s.nome)}${s.postazione_id ? ' (da ' + esc(base(s.postazione_id)?.nome) + ')' : ''}</option>`).join('')}</select>` : ''}
+    ${gSeg(g)}
+    <div class="acts" style="margin-top:12px">${btn.act('go', g.id, 'centra', 'Centra')}${btn.maps(g)}${btn.act('segn-ris', g.id, 'check', 'Risolta', 'ok')}
+      <button type="button" class="danger sp" data-act="segn-del" data-id="${g.id}" title="Elimina (solo errori di inserimento)" aria-label="Elimina l'emergenza">${ico('elimina')}</button></div></div>`;
 }
 
 function chip(s) {
@@ -1243,8 +1461,9 @@ function baseCard(p, coc) {
   if (editing === p.id) return baseForm(p);
   const sq = inBase(p.id);
   return `<div class="card base" style="--c:${esc(p.colore)}" data-card="${p.id}">
+    <span class="kick">${p.coc ? 'Sede COC' : 'Postazione'}</span>
     <div class="head">${p.coc ? pcBadge(40) : `<span class="ico">${ico(p.icona)}</span>`}
-      <div class="t"><b>${esc(p.nome)}</b><small>${p.coc ? 'Sede COC · ' : ''}${sq.length ? plur(sq.length, 'squadra', 'squadre') + ' · ' + plur(persone(sq), 'persona', 'persone') : 'nessuna squadra'}</small></div>
+      <div class="t"><b>${esc(p.nome)}</b><small>${p.fdo ? `<span class="fdotag">${esc(p.fdo)}</span> ` : ''}${p.coc ? 'Sede COC · ' : ''}${sq.length ? plur(sq.length, 'squadra', 'squadre') + ' · ' + plur(persone(sq), 'persona', 'persone') : 'nessuna squadra'}</small></div>
       ${coc && !p.coc ? `<button type="button" class="pen" data-act="edit" data-id="${p.id}" title="Modifica postazione" aria-label="Modifica ${esc(p.nome)}">${ico('modifica')}</button>` : ''}</div>
     ${p.note ? `<p class="muted" style="margin:8px 0 0">${esc(p.note)}</p>` : ''}
     ${coc ? `<div class="zone" data-zone="${p.id}">${sq.map(chip).join('')}</div>` : ''}
@@ -1271,6 +1490,7 @@ function baseForm(p) {
     <div class="head" style="margin-bottom:12px"><span class="ico">${ico(p.icona)}</span><div class="t"><b>${esc(p.nome)}</b></div><span class="tag">IN MODIFICA</span></div>
     <label>Nome<input name="nome" value="${esc(p.nome)}" required></label>
     <label>Note<input name="note" value="${esc(p.note)}" placeholder="es. ingresso da via Roma"></label>
+    <label>Presidiata da<select name="fdo"><option value="">Nessuna (solo Protezione Civile)</option>${FDO.map((f) => `<option ${f === p.fdo ? 'selected' : ''}>${esc(f)}</option>`).join('')}</select></label>
     <span class="lbl">Colore</span>
     <div class="choice sw">${COLORI.map((c) => `<label title="${c}"><input type="radio" name="colore" value="${c}" ${c === p.colore ? 'checked' : ''}><span class="opt" style="background:${c}"></span></label>`).join('')}
       <label title="Altro colore"><input type="radio" name="colore" value="custom" ${custom ? 'checked' : ''}><span class="opt" style="background:conic-gradient(#ef4444,#eab308,#22c55e,#06b6d4,#3b82f6,#a855f7,#ef4444)"></span></label>
@@ -1339,9 +1559,44 @@ const RICH = { rinforzi: ['Servono rinforzi', 'persona'], materiale: ['Serve mat
 // il cambio postazione non è un pulsante della squadra (nasce da «Cambia postazione»): ha solo l'etichetta
 const richLabel = (r) => r.tipo === 'postazione' ? 'Cambio postazione → ' + (base(r.dest)?.nome || 'nessuna') : RICH[r.tipo][0];
 
-function richiesteAperte() { // banner rosso in cima a ogni scheda del COC
-  const ap = state.richieste.filter((r) => !r.gestita);
-  return ap.map((r) => `<div class="card alert" role="alert"><div class="head"><span class="ico" style="--c:#dc2626">${ico('campana')}</span>
+// dove mandare una squadra che ha concluso: prima la sede COC, poi le postazioni, poi le altre segnalazioni (più gravi in alto, ★ se la squadra è tra le consigliate)
+function dovePrima(r) {
+  const s = squadra(r.sid), qui = s?.postazione_id;
+  const segnOpz = segnAperte().filter((g) => g.id !== qui).map((g) => `<option value="${g.id}">${(g.suggerimenti || []).some((x) => x.sid === r.sid) ? '★ ' : ''}${GRAV[g.gravita][0]} · ${esc(segnNome(g))}</option>`).join('');
+  const post = state.postazioni.filter((p) => p.id !== qui).map((p) => `<option value="${p.id}">${esc(p.nome)}</option>`).join('');
+  return `<div class="acts">${qui === 'coc' ? '' : btn.act('rient-coc', r.id, 'casa', 'Rientra alla sede COC', '')}</div>
+    <select data-rientro="${r.id}" aria-label="Oppure manda la squadra altrove"><option value="">Oppure manda altrove…</option>
+      ${post ? `<optgroup label="Postazioni">${post}</optgroup>` : ''}${segnOpz ? `<optgroup label="Emergenze (★ squadra consigliata)">${segnOpz}</optgroup>` : ''}</select>`;
+}
+// turno delle squadre: il COC vede quando sta per finire e sceglie chi dà il cambio (la squadra a fine turno rientra solo quando la sostituta è arrivata: lo fa il server)
+const TURNO_AVVISO = 30 * 60; // secondi prima della fine
+const giorno = (d) => d.split('-').reverse().join('/');
+const impiegoTxt = (s) => s.impiego_dal ? (s.impiego_dal === s.impiego_al || !s.impiego_al ? giorno(s.impiego_dal) : giorno(s.impiego_dal) + ' – ' + giorno(s.impiego_al)) : '';
+const turnoTxt = (s) => s.turno_inizio || s.turno_fine ? `${s.turno_inizio ? 'dalle ' + ora(s.turno_inizio) : ''}${s.turno_inizio && s.turno_fine ? ' ' : ''}${s.turno_fine ? 'fino alle ' + ora(s.turno_fine) : ''}` : '';
+const inLocale = (t) => t ? new Date(t * 1000 - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '';
+function turniInScadenza() { // alla sede COC il cambio non serve: solo squadre in una postazione o su un'emergenza
+  return state.squadre.filter((s) => s.turno_fine && s.stato !== 'fuori' && s.postazione_id && s.postazione_id !== 'coc' && s.turno_fine - adesso() < TURNO_AVVISO).map((o) => {
+    const min = Math.round((o.turno_fine - adesso()) / 60), p = base(o.postazione_id), arriva = state.squadre.find((x) => x.sostituisce === o.id);
+    const parole = [...o.mezzi, ...o.attrezzi].map((x) => x.toLowerCase());
+    const punti = (c) => parole.filter((w) => [...c.mezzi, ...c.attrezzi].some((y) => y.toLowerCase() === w)).length;
+    const cand = p && !p.coc ? state.squadre.filter((c) => c.id !== o.id && c.stato !== 'fuori' && !c.sostituisce && c.postazione_id !== o.postazione_id)
+      .sort((a, b) => (b.stato === 'disponibile') - (a.stato === 'disponibile') || punti(b) - punti(a)) : [];
+    return `<div class="card alert" role="alert"><div class="head"><span class="ico" style="--c:#b45309">${ico('orologio')}</span>
+      <div class="t"><b>Turno di ${esc(o.nome)} ${min > 0 ? 'in scadenza' : 'scaduto'}</b><small>${min > 0 ? 'finisce alle ' + ora(o.turno_fine) + ' (tra ' + min + ' min)' : 'finito alle ' + ora(o.turno_fine)} · ${p ? esc(p.nome) : 'senza postazione'}</small></div></div>
+      ${arriva ? `<p style="margin:8px 0 0">${esc(arriva.nome)} sta arrivando: al suo arrivo ${esc(o.nome)} rientra alla sede COC.</p>`
+        : cand.length ? `<p style="margin:8px 0 0"><b>Chi dà il cambio?</b> <small class="muted">Il cambio avviene quando la nuova squadra conferma di essere arrivata.</small></p>
+          <select data-sostituta="${o.id}" aria-label="Scegli la squadra che dà il cambio"><option value="">Scegli la sostituta…</option>${cand.map((c) => `<option value="${c.id}">${punti(c) ? '★ ' : ''}${esc(c.nome)} — ${esc(stato(c)[0])}${punti(c) ? ' · stesse dotazioni' : ''}</option>`).join('')}</select>`
+        : '<p class="muted" style="margin:8px 0 0">Nessuna sostituta da mandare.</p>'}
+      <div class="acts">${btn.tel(o.telefono, 'Chiama capo', 'light')}${btn.act('turno', o.id, 'orologio', 'Cambia turno', 'light')}</div></div>`;
+  }).join('');
+}
+const richiesteAperte = () => turniInScadenza() + richiesteBanner();
+function richiesteBanner() { // banner rosso in cima a ogni scheda del COC
+  const ap = state.richieste.filter((r) => !r.gestita).sort((a, b) => (b.tipo === 'rientro') - (a.tipo === 'rientro')); // i rientri prima: la squadra aspetta fuori
+  return ap.map((r) => r.tipo === 'rientro' ? `<div class="card alert" role="alert"><div class="head"><span class="ico" style="--c:#15803d">${ico('check')}</span>
+    <div class="t"><b>${esc(squadra(r.sid)?.nome || r.squadra)} ha concluso</b><small>${ora(r.t)} · ${fa(r.t)} · ${esc(base(squadra(r.sid)?.postazione_id)?.nome || '')}</small></div></div>
+    <p style="margin:8px 0 0"><b>Dove la mandi?</b></p>${dovePrima(r)}
+    <div class="acts">${squadra(r.sid) ? btn.tel(squadra(r.sid).telefono, 'Chiama capo', 'light') + btn.act('open-sq', r.sid, '', 'Scheda') : ''}</div></div>` : `<div class="card alert" role="alert"><div class="head"><span class="ico" style="--c:#dc2626">${ico('campana')}</span>
     <div class="t"><b>${esc(squadra(r.sid)?.nome || r.squadra)}: ${esc(richLabel(r))}</b><small>${ora(r.t)} · ${fa(r.t)}</small></div></div>
     ${r.testo ? `<p style="margin:8px 0 0">${esc(r.testo)}</p>` : ''}
     <div class="acts">${r.tipo === 'postazione' ? btn.act('esito-ok', r.id, 'check', 'Conferma', '') + btn.act('esito-no', r.id, '', 'Rifiuta', 'light') : btn.act('gestita', r.id, 'check', 'Presa in carico', '')}${squadra(r.sid) ? btn.tel(squadra(r.sid).telefono, 'Chiama capo', 'light') + btn.act('open-sq', r.sid, '', 'Scheda') : ''}</div></div>`).join('');
@@ -1349,19 +1604,17 @@ function richiesteAperte() { // banner rosso in cima a ogni scheda del COC
 
 function richiesteSquadra() {
   const mie = state.richieste.slice(-5).reverse();
-  return `<div class="card"><div class="richgrid">${Object.entries(RICH).map(([k, [l, i]]) => `<button type="button" data-act="rich" data-id="${k}">${ico(i)}${l}</button>`).join('')}</div>
+  return `<div class="card"><div class="richgrid">${Object.entries(RICH).filter(([k]) => k !== 'rientro').map(([k, [l, i]]) => `<button type="button" data-act="rich" data-id="${k}">${ico(i)}${l}</button>`).join('')}</div>
     ${mie.length ? `<div style="margin-top:10px">${mie.map((r) => `<div class="voce riga"><time>${ora(r.t)}</time><div style="flex:1">${esc(richLabel(r))}${r.testo ? ' — ' + esc(r.testo) : ''}</div>
-      ${r.gestita ? `<span class="stato-r ok">${r.esito === 'rifiutata' ? 'Rifiutata' : r.esito ? 'Confermata' : 'Presa in carico'} ${ora(r.gestita)}</span>` : '<span class="stato-r">In attesa</span>'}</div>`).join('')}</div>` : ''}</div>`;
+      ${r.gestita ? `<span class="stato-r ok">${r.esito === 'rifiutata' ? 'Rifiutata' : r.esito === 'inviata' ? 'Inviati a ' + esc(base(r.dest)?.nome || '…') : r.esito ? 'Confermata' : 'Presa in carico'} ${ora(r.gestita)}</span>` : '<span class="stato-r">In attesa</span>'}</div>`).join('')}</div>` : ''}</div>`;
 }
 
 // ---------- posizione GPS della squadra ----------
 function gpsCard(s) {
   const g = s.gps;
-  if (gpsWatch === null) return `<div class="card"><p class="muted" style="margin:0">Se la condividi, il COC vede sulla mappa dove siete, aggiornato di continuo. Mentre condividi lo schermo resta acceso: tieni questa pagina aperta in primo piano.</p>
-    <div class="acts">${btn.act('gps-on', '', 'gps', 'Condividi la posizione', '')}</div></div>`;
-  return `<div class="card"><div class="head"><span class="ico" style="--c:#16a34a">${ico('gps')}</span><div class="t"><b>Posizione condivisa</b>
-    <small>${g ? `inviata ${fa(g.t)}${g.acc ? ' · ±' + g.acc + ' m' : ''}` : 'in attesa del GPS…'}${wakeLock ? ' · schermo sempre acceso' : ''}</small></div></div>
-    <div class="acts">${btn.act('gps-off', '', '', 'Smetti di condividere')}</div></div>`;
+  if (gpsWatch === null) return `<div class="card"><div class="head"><span class="ico" style="--c:#64748b">${ico('gps')}</span><div class="t"><b>Posizione non condivisa</b><small>Il COC non vede dove siete</small></div>${btn.act('gps-on', '', '', 'Condividi', '')}</div></div>`;
+  return `<div class="card"><div class="head"><span class="ico" style="--c:#16a34a">${ico('gps')}</span><div class="t"><b>Il COC vede dove siete</b>
+    <small>${g ? `inviata ${fa(g.t)}` : 'in attesa del GPS…'} · tenete questa pagina aperta</small></div>${btn.act('gps-off', '', '', 'Smetti')}</div></div>`;
 }
 async function gpsSend(pos) {
   gpsLast = Date.now(); gpsInviata = pos;
@@ -1547,6 +1800,7 @@ function squadraCard(s) {
       ${riga(id, 'provenienza', 'Comune', esc(s.provenienza) || vuoto)}
       ${riga(id, 'capo', 'Capo', esc(s.capo) || vuoto)}
       ${riga(id, 'telefono', 'Telefono', esc(s.telefono) || vuoto)}
+      ${coc ? `<dt>Turno</dt><dd class="f"><span>${esc(turnoTxt(s)) || (impiegoTxt(s) ? `<small class="muted">orari da impostare · impiego ${esc(impiegoTxt(s))}</small>` : vuoto)}</span>${btn.act('turno', id, 'modifica', 'Cambia', 'light small')}</dd>` : turnoTxt(s) ? `<dt>Turno</dt><dd>${esc(turnoTxt(s))}</dd>` : ''}
       ${riga(id, 'membri', 'Persone', s.membri.length ? `<b>${s.membri.length}</b> · ${elenco(s.membri)}` : vuoto)}
       ${riga(id, 'mezzi', 'Mezzi', elenco(s.mezzi))}${riga(id, 'attrezzi', 'Attrezzi', elenco(s.attrezzi))}
       ${coc && s.gps ? `<dt>GPS</dt><dd class="f"><span>${fa(s.gps.t)}${s.gps.acc ? ' · ±' + s.gps.acc + ' m' : ''}</span>${btn.act('go-gps', id, 'centra', 'Mostra', 'light small')}</dd>` : ''}</dl>
@@ -1584,7 +1838,9 @@ ${editable && !addingSede ? btn.act('move-sede', '', 'pin', 'Sposta') : ''}</div
     ${c.contatti.map((k) => `<div class="contact"><div class="t"><b>${esc(k.nome) || 'Numero'}</b><small>${esc(k.telefono)}</small></div>${btn.tel(k.telefono, '', 'round')}</div>`).join('') || '<p class="muted" style="margin:6px 0 0">Nessun numero.</p>'}</div>` : '';
   const noteCard = c.note || editable ? `<div class="card"><div class="head"><div class="t"><b>Note per le squadre</b></div>${P('note')}</div>
     <p style="margin:8px 0 0;white-space:pre-line;font-size:.9rem">${esc(c.note) || '<span class="muted">Nessuna nota.</span>'}</p></div>` : '';
-  return editable ? sedeCard + capoCard + salaCard + numeriCard + noteCard
+  const fdoCard = editable ? `<div class="card"><div class="head" style="margin-bottom:4px"><div class="t"><b>Forze dell'ordine</b><small>Caserme e comandanti · li vede solo il COC</small></div>${P('fdo_contatti')}</div>
+    ${(c.fdo_contatti || []).map((k) => `<div class="contact"><div class="t"><b>${esc(k.nome) || 'Numero'}</b><small>${esc(k.telefono)}</small></div>${btn.tel(k.telefono, '', 'round')}</div>`).join('') || '<p class="muted" style="margin:6px 0 0">Nessun contatto.</p>'}</div>` : '';
+  return editable ? sedeCard + capoCard + salaCard + numeriCard + fdoCard + noteCard
     : noteCard + salaCard + capoCard + numeriCard + (base(state.squadre[0]?.postazione_id)?.coc ? '' : sedeCard);
 }
 
@@ -1608,7 +1864,7 @@ const STATI_AIUTO = { disponibile: 'Pronti per un intervento', impegnata: 'Sta l
   trasferimento: 'Sta andando verso un posto', fuori: 'Non può intervenire' };
 const SUGG = {
   mezzi: ['Pickup 4x4', 'Furgone', 'Autovettura', 'Camion', 'Carrello', 'Modulo antincendio'],
-  attrezzi: ['Motopompa', 'Generatore', 'Torre faro', 'Motosega', 'Sacchi di sabbia', 'Pale e badili', 'Radio portatile'],
+  attrezzi: ['Motopompa', 'Generatore', 'Torre faro', 'Motosega', 'Sacchi di sabbia', 'Pale e badili', 'Transenne', 'Gommone', 'Radio portatile'],
 };
 // dall'elenco delle organizzazioni di volontariato di PC (wiki OpenStreetMap IT:Protezione_Civile); vuoto = non indicata
 const TIPOLOGIE = ['ANC', 'ANA', 'Comunale', 'Associazione Nazionale Bersaglieri', 'ANPS', 'Altra associazione d\'arma', 'Croce Rossa Italiana', 'Pubblica assistenza (ANPAS, Misericordie)',
@@ -1663,7 +1919,9 @@ function leggiScheda(righe) {
     if (t) mezzi.push((v.replace(t[0], ' ') + ' ' + t[0]).replace(/\s+/g, ' ').trim());
     else attrezzi.push(v);
   }
-  return { id, provenienza, capo: pc?.nome || capoRaw, telefono, membri: persone.map((p) => p.nome), mezzi, attrezzi };
+  // giorni di impiego: le date «gg/mm/aaaa» delle righe delle persone (il modulo non ha ore: le imposta il COC)
+  const giorni = r.filter((l) => riga(l)).flatMap((l) => piatta(l).match(/\b\d{2}\/\d{2}\/\d{4}\b/g) || []).map((d) => d.split('/').reverse().join('-')).sort();
+  return { id, provenienza, capo: pc?.nome || capoRaw, telefono, membri: persone.map((p) => p.nome), mezzi, attrezzi, impiego_dal: giorni[0] || '', impiego_al: giorni[giorni.length - 1] || '' };
 }
 
 // legge il PDF nel browser (pdf.js si scarica solo la prima volta che serve) e ne ricava le righe di testo
@@ -1825,7 +2083,7 @@ $('wizard').addEventListener('change', async (e) => {
     const sc = leggiScheda(await righePdf(e.target.files[0]));
     if (!sc) { msg.textContent = 'Il file non sembra un modulo di accreditamento squadra.'; return; }
     Object.assign(wiz.d, { nome: sc.provenienza.split(' - ')[0] || 'Squadra ' + sc.id, codice_id: sc.id, capo: sc.capo, telefono: sc.telefono,
-      membri: sc.membri, mezzi: sc.mezzi, attrezzi: sc.attrezzi });
+      membri: sc.membri, mezzi: sc.mezzi, attrezzi: sc.attrezzi, impiego_dal: sc.impiego_dal, impiego_al: sc.impiego_al });
     wiz.step = wiz.steps.length - 1; wiz.ret = false; renderWizard(); // diretti al riepilogo: ogni voce ha «Cambia»
   } catch (err) { msg.textContent = err.message || 'Impossibile leggere il PDF.'; }
 });
@@ -1843,6 +2101,7 @@ function openSheet(field, sid) {
   const opts = field === 'stato'
     ? Object.entries(STATI).map(([v, [l, c]]) => [v, `<span class="dot" style="background:${c}"></span><span>${l}<small>${STATI_AIUTO[v]}</small></span>`])
     : [...postazioni().map((p) => [p.id, `<span class="ico" style="--c:${esc(p.colore)}">${ico(p.icona)}</span><span>${esc(p.nome)}${p.note ? `<small>${esc(p.note)}</small>` : ''}</span>`]),
+      ...segnAperte().map((g) => [g.id, `<span class="ico" style="--c:${gcol(g.gravita)[2]}">${ico('pericolo')}</span><span>${GRAV[g.gravita][0]} · ${esc(segnNome(g))}${g.testo ? `<small>${esc(g.testo)}</small>` : ''}</span>`]),
       ['', `<span class="ico" style="--c:#94a3b8">${ico('pin')}</span><span>Nessuna postazione</span>`]];
   const cur = field === 'stato' ? (s.stato || 'disponibile') : (s.postazione_id || '');
   sheet = { field, sid };
@@ -1918,6 +2177,18 @@ document.addEventListener('click', async (e) => {
     else if (act === 'qr-inv') showQr('Invito squadra', s.nome, inviteUrl(s), () => schedaSquadra(s),
       `Fallo inquadrare a chi deve entrare, oppure dagli il codice<br><b>${esc(s.codice)}</b>`);
     else if (act === 'add-base') { mostraMappa(); addingBase = true; editing = null; document.body.classList.add('adding'); render(); }
+    else if (act === 'filtro-segn') { filtroSegn = id || null; render(); }
+    else if (act === 'add-segn') { mostraMappa(); addingBase = 'segn'; editing = null; document.body.classList.add('adding'); render(); }
+    else if (act === 'manda') { map?.closePopup(); await assign(b.dataset.v, id); }
+    else if (act === 'segn-grav') { map?.closePopup(); await api('PUT', 'segnalazioni/' + id, { gravita: b.dataset.v }); await reload(); }
+    else if (act === 'segn-ris' || act === 'segn-del') { // conferma in un pannello della pagina (confirm() non c'è in tutti i contesti)
+      const g = segn().find((x) => x.id === id), ris = act === 'segn-ris'; map?.closePopup(); sheet = { segnId: id, ris };
+      sheetForm('segn-fine', ris ? 'Chiudere l\'emergenza?' : 'Eliminare l\'emergenza?', `${esc(segnNome(g))}<br>${ris ? 'Le squadre che sono lì tornano alla sede COC.' : 'Serve solo per un errore di inserimento: se è stata gestita, segnala come «Risolta».'}`,
+        ris ? `<label>Chi se ne è occupato<select name="affidata"><option value="">Noi (Protezione Civile): risolta</option>${FDO.map((f) => `<option value="${esc(f)}">Passata a: ${esc(f)}</option>`).join('')}</select></label>` : '', ris ? 'Chiudi' : 'Elimina');
+    }
+    else if (act === 'q-vado') { map?.closePopup(); await api('PUT', 'mia-squadra', { postazione_id: id, motivo: 'Ci andiamo noi' }); await reload(); toast('Richiesta inviata al COC: aspettate la conferma'); }
+    else if (act === 'rient-coc') { await api('PUT', 'richieste/' + id, { dest: 'coc' }); await reload(); toast('Squadra mandata alla sede COC'); }
+    else if (act === 'rientro') { await api('POST', 'richieste', { tipo: 'rientro', testo: '' }); await reload(); toast('Avvisato il COC: aspettate indicazioni'); }
     else if (act === 'ef') openField(id, b.dataset.k);
     else if (act === 'filtro') { filtro = !id || filtro === id ? null : id; render(); }
     else if (act === 'msg') { sheet = { msg: id }; sheetForm('msg', id ? 'Messaggio a ' + esc(s.nome) : 'Messaggio a tutte le squadre',
@@ -1946,6 +2217,11 @@ document.addEventListener('click', async (e) => {
     else if (act === 'scheda') schedaSquadra(s);
     else if (act === 'q-stato') openSheet('stato', id);
     else if (act === 'q-post') openSheet('postazione_id', id);
+    else if (act === 'turno') {
+      const s = squadra(id); sheet = { turnoSid: id };
+      const ini = inLocale(s.turno_inizio) || (s.impiego_dal ? s.impiego_dal + 'T00:00' : ''), fin = inLocale(s.turno_fine) || (s.impiego_al || s.impiego_dal ? (s.impiego_al || s.impiego_dal) + 'T23:59' : '');
+      sheetForm('turno', 'Turno di ' + esc(s.nome), `Quando comincia e quando finisce. Lascia vuoto per non indicarlo.${!s.turno_fine && impiegoTxt(s) ? `<br><b>Dal modulo regionale: impiego ${esc(impiegoTxt(s))}.</b> Il giorno è già scritto: correggi gli orari.` : ''}`, `<label>Inizio<input type="datetime-local" name="inizio" value="${ini}"></label><label>Fine<input type="datetime-local" name="fine" value="${fin}"></label>`, 'Salva');
+    }
     else if (act === 'wizard') openWizard('mia');
     else if (act === 'wizard-new') openWizard('nuova');
     else if (act === 'go-sede') { mostraMappa(); render(); map.setView([state.coc.sede_lat, state.coc.sede_lon], 17); }
@@ -1974,12 +2250,24 @@ document.addEventListener('click', async (e) => {
 document.addEventListener('toggle', (e) => { // 'toggle' non risale: si ascolta in cattura
   const id = e.target.matches?.('details.sq') && e.target.dataset.card;
   if (id) e.target.open ? aperte.add(id) : aperte.delete(id);
+  else if (e.target.matches?.('details.altro')) altroAperto = e.target.open;
   else if (e.target.matches?.("details.arch")) archAperta = e.target.open;
   else if (e.target.matches?.("details.reg")) e.target.open ? regAperti.add(e.target.dataset.reg) : regAperti.delete(e.target.dataset.reg);
 }, true);
 document.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.chip')) { e.preventDefault(); e.target.click(); } });
 document.addEventListener('change', (e) => {
+  if (e.target.name === 'gravita') { e.target.form.dataset.gtoccata = '1'; const h = e.target.form.querySelector('[data-gaiuto]'); if (h) h.textContent = GRAV_AIUTO[e.target.value]; return; }
+  if (e.target.name === 'tipo' && e.target.form?.dataset.form === 'segn') { // il tipo propone una gravità di partenza (se non l'hai già scelta tu) e un esempio
+    const f = e.target.form, t = tipoDi(e.target.value);
+    f.querySelector('textarea').placeholder = t.h;
+    if (!f.dataset.gtoccata) { f.querySelector(`[name=gravita][value=${t.g}]`).checked = true; f.querySelector('[data-gaiuto]').textContent = GRAV_AIUTO[t.g]; }
+    return;
+  }
   if (e.target.matches('[data-diario]')) { diarioSq = e.target.value; return render(); }
+  const sid = e.target.dataset?.sostituta;
+  if (sid && e.target.value) { const o = squadra(sid); api('PUT', 'squadre/' + e.target.value, { postazione_id: o.postazione_id, sostituisce: sid }).then(reload).then(() => toast('Sostituta in viaggio: il cambio avviene all\'arrivo')).catch((er) => alert(er.message)); return; }
+  const rid = e.target.dataset?.rientro;
+  if (rid && e.target.value) { api('PUT', 'richieste/' + rid, { dest: e.target.value }).then(reload).then(() => toast('Squadra mandata')).catch((er) => alert(er.message)); return; }
   const pid = e.target.dataset?.assign;
   if (pid && e.target.value) { map.closePopup(); assign(e.target.value, pid); }
 });
@@ -1999,6 +2287,23 @@ document.addEventListener('submit', async (e) => {
       closeSheet(); await reload();
       return toast(kind === 'msg' ? 'Messaggio inviato' : 'Richiesta inviata al COC');
     }
+    if (kind === 'turno') {
+      const u = (v) => v ? Math.floor(new Date(v).getTime() / 1000) : null;
+      await api('PUT', 'squadre/' + sheet.turnoSid, { turno_inizio: u(d.inizio), turno_fine: u(d.fine) });
+      closeSheet(); await reload(); return toast('Turno salvato');
+    }
+    if (kind === 'segn-fine') {
+      const { segnId, ris } = sheet;
+      if (ris) await api('PUT', 'segnalazioni/' + segnId, { stato: 'risolta', affidata: d.affidata || '' }); else await api('DELETE', 'segnalazioni/' + segnId);
+      closeSheet(); await reload();
+      return toast(ris ? (d.affidata ? 'Emergenza passata a ' + d.affidata : 'Emergenza risolta') + ': le squadre tornano alla sede COC' : 'Emergenza eliminata');
+    }
+    if (kind === 'segn') {
+      await api('POST', 'segnalazioni', { tipo: d.tipo, gravita: d.gravita, testo: d.testo, indirizzo: d.indirizzo, lat: sheet.segn.lat, lon: sheet.segn.lon,
+        contatto: { nome: d.nome, telefono: d.telefono } });
+      closeSheet(); tab = 'segn'; localStorage.setItem('squadre-tab', tab); mostraMappa(false); await reload();
+      return toast('Emergenza registrata');
+    }
     if (kind === 'postaz') {
       await api('PUT', 'mia-squadra', { postazione_id: sheet.dest || null, motivo: d.motivo });
       closeSheet(); await reload();
@@ -2014,7 +2319,7 @@ document.addEventListener('submit', async (e) => {
       return toast(etichetta(sid, k) + ': salvato', () => quickSet(sid, k, prev));
     }
     if (kind === 'base') {
-      await api('PUT', 'postazioni/' + f.dataset.id, { nome: d.nome, note: d.note, icona: d.icona,
+      await api('PUT', 'postazioni/' + f.dataset.id, { nome: d.nome, note: d.note, icona: d.icona, fdo: d.fdo || '',
         colore: d.colore === 'custom' ? d.colore_custom : d.colore });
     }
     editing = null;
