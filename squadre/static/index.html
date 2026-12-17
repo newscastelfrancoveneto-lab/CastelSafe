@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#8d021f">
 <!-- da cambiare a ogni pubblicazione: è il numero che fa comparire «Nuova versione» nelle pagine già aperte -->
-<meta name="versione" content="2026-12-17-2">
+<meta name="versione" content="2026-12-17-3">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>CastelSafe - Gestione emergenze</title>
@@ -1309,31 +1309,33 @@ function render() {
 
 // la squadra vede UNA cosa: cosa fare adesso, con pochi pulsanti grandi (i volontari sono spesso poco pratici di telefono)
 function faiAdesso(s, p) {
-  const sala = state.coc.telefono ? btn.tel(state.coc.telefono, 'Chiama la sala operativa', 'light big') : '';
+  const sala = state.coc.telefono ? btn.tel(state.coc.telefono, 'Chiama la sala operativa', 'big') : '';
   const riga = (t, nome, extra = '') => `<div class="tt">${t}</div><div class="nm">${nome}</div>${extra}`;
   let corpo, c = '#64748b';
   if (s.stato === 'fuori') {
     corpo = riga('Siete fuori servizio', 'Quando iniziate, toccate il pulsante', '')
-      + (s.membri.length ? `<div class="acts"><button type="button" class="big ok" data-act="pres" data-id="${s.id}" data-nome="*" data-az="entra">${ico('check')}Iniziamo il servizio</button></div>` : '') + `<div class="acts">${sala}</div>`;
+      + (s.membri.length ? `<div class="acts"><button type="button" class="big ok" data-act="pres" data-id="${s.id}" data-nome="*" data-az="entra">${ico('check')}Iniziamo il servizio</button></div>` : '');
   } else if (!p) {
-    corpo = riga('Nessuna destinazione', 'Aspettate indicazioni dalla sala operativa') + `<div class="acts">${sala}</div>`;
+    corpo = riga('Nessuna destinazione', 'Aspettate indicazioni dalla sala operativa');
   } else {
     c = p.colore;
     const viaggio = s.stato === 'trasferimento', sulPosto = s.stato === 'impegnata';
     const altre = inBase(p.id).filter((x) => x.id !== s.id);
     const nome = p.segn ? segnTitolo({ ...segn().find((g) => g.id === p.id) }) : esc(p.nome);
-    const dettagli = p.segn ? `<p class="dett">${gtag(p)} ${esc(p.note || '')}</p>${p.contatto?.nome || p.contatto?.telefono ? `<div class="cont">${ico('persona')}<b>${esc(p.contatto.nome || 'Cittadino')}</b>${btn.tel(p.contatto.telefono, 'Chiama il cittadino', 'small')}</div>` : ''}`
+    const dettagli = p.segn ? `<p class="dett">${gtag(p)} ${esc(p.note || '')}</p>`
       : p.note ? `<p class="dett">${esc(p.note)}</p>` : '';
     let azioni;
     if (viaggio) azioni = `${btn.maps(p, 'big')}${btn.act('arrivata', s.id, 'check', 'Siamo arrivati', 'big ok')}${gpsWatch !== null ? '<p class="muted" style="margin:0">Con il GPS acceso l\'arrivo si segna da solo.</p>' : ''}`;
     else if (sulPosto) azioni = state.richieste.some((r) => r.tipo === 'rientro' && !r.gestita)
       ? `<p class="dett">${ico('check')}Avvisato il COC: aspettate indicazioni.</p>${btn.maps(p, 'big light')}`
       : `${btn.act('rientro', s.id, 'casa', 'Abbiamo finito: rientriamo', 'big ok')}${btn.maps(p, 'big light')}`;
-    else azioni = `${p.coc ? '' : btn.maps(p, 'big light')}${sala}`;
+    else azioni = p.coc ? '' : btn.maps(p, 'big light');
     corpo = riga(viaggio ? 'Andate a' : sulPosto ? 'Siete sul posto' : p.coc ? 'Siete alla sede' : 'Siete a', nome, dettagli)
       + `<div class="acts">${azioni}</div>${altre.length ? `<p class="muted" style="margin:10px 0 0">Con voi: ${altre.map((x) => `${dot(x)} ${esc(x.nome)}`).join(' &nbsp; ')}</p>` : ''}`;
   }
-  return `<div class="card adesso" style="--c:${esc(c)}"><div class="stat">${dot(s)}${esc(stato(s)[0])}</div>${corpo}</div>`;
+  // sempre ben visibili, in qualunque stato: la sala operativa e, se la destinazione è un'emergenza, il cittadino che l'ha segnalata
+  const cit = p?.segn && p.contatto?.telefono ? `<div class="acts">${btn.tel(p.contatto.telefono, `Chiama ${p.contatto.nome || 'il cittadino'}`, 'big')}</div><p class="muted" style="margin:0">Cittadino che ha segnalato${p.contatto.nome ? ': <b>' + esc(p.contatto.nome) + '</b>' : ''}</p>` : '';
+  return `<div class="card adesso" style="--c:${esc(c)}"><div class="stat">${dot(s)}${esc(stato(s)[0])}</div>${corpo}${cit}${sala ? `<div class="acts">${sala}</div>` : ''}</div>`;
 }
 
 // modifica di un singolo campo: matita accanto al dato, si apre un piccolo pannello
