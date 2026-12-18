@@ -34,7 +34,7 @@ CastelSafe è un progetto civico per i cittadini di Castelfranco Veneto. Riunisc
 |---|---|
 | **Allerta regionale** | Il bollettino della Protezione Civile del Veneto per la zona **E1**, per oggi e domani, su sette rischi: idraulico, idrogeologico, temporali, vento, ondate di calore, neve e ghiaccio al suolo. Ogni rischio ha il suo colore (verde, giallo, arancione, rosso). |
 | **Sensori ARPAV** | Livelli idrometrici, portata, pioggia (istantanea e cumulata sulle 24 ore), vento, temperatura, umidità e radiazione solare dalle stazioni di Castelfranco e del Muson, con grafici interattivi e soglie di attenzione. |
-| **Mappa** | Strade e aree chiuse, divieti e pericoli segnalati dal Comune, aree di protezione civile e corsi d'acqua su mappa OpenStreetMap, con navigazione verso la destinazione. |
+| **Mappa** | Strade e aree chiuse, divieti e pericoli segnalati dal Comune, aree di protezione civile e corsi d'acqua su mappa OpenStreetMap, con navigazione verso la destinazione. Toccando un corso d'acqua si vede da dove viene (monte) e dove va (valle). |
 | **Radar e previsioni** | Radar delle precipitazioni del Dipartimento della Protezione Civile e previsioni meteo ARPAV. |
 | **Notifiche** | Avvisi push per nuovi bollettini, soglie dei sensori superate e nuove chiusure, personalizzabili per tipo (anche temporali) e per livello, con ore di quiete. |
 | **Gestione emergenze** | Area riservata al COC e alle squadre di volontari: apertura e chiusura dell'emergenza, segnalazioni, postazioni, squadre, diario ed emergenze del passato (`squadre/`). |
