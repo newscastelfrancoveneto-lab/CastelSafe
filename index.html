@@ -1319,6 +1319,23 @@
     .fab-btn.primary { background: #0e8a8a; color: #fff; }
     .fab-btn.primary:hover { background: #096b6b; }
 
+    /* ── Guida iniziale (wizard): schermo intero, testo grande, una volta sola ── */
+    #wz { position: fixed; inset: 0; z-index: 100000; background: #fff; display: flex; flex-direction: column; font-size: 1.1rem; line-height: 1.5; color: #1e293b; }
+    #wz .wz-top { display: flex; align-items: center; justify-content: space-between; padding: max(14px, env(safe-area-inset-top)) 18px 8px; font-weight: 700; color: #64748b; font-size: .95rem; }
+    #wz .wz-bar { height: 5px; background: #e2e8f0; margin: 0 18px; border-radius: 3px; overflow: hidden; }
+    #wz .wz-bar i { display: block; height: 100%; background: var(--primary); transition: width .25s; }
+    #wz .wz-body { flex: 1; overflow-y: auto; padding: 22px 22px 12px; max-width: 560px; width: 100%; margin: 0 auto; box-sizing: border-box; }
+    #wz h2 { font-size: 1.55rem; line-height: 1.25; margin: 0 0 14px; }
+    #wz p { margin: 0 0 14px; }
+    #wz ol { padding-left: 1.3em; margin: 0 0 14px; } #wz li { margin-bottom: 8px; }
+    #wz .wz-ico { display: flex; justify-content: center; margin: 4px 0 18px; color: var(--primary); }
+    #wz .wz-note { color: #475569; font-size: 1rem; }
+    #wz .wz-ok { color: #166534; font-weight: 800; } #wz .wz-no { color: #b91c1c; font-weight: 700; }
+    #wz .wz-foot { display: flex; gap: 12px; padding: 12px 18px max(18px, env(safe-area-inset-bottom)); max-width: 560px; width: 100%; margin: 0 auto; box-sizing: border-box; }
+    #wz .wz-btn { display: flex; align-items: center; justify-content: center; text-align: center; min-height: 54px; padding: 12px 20px; border-radius: 14px; border: 2px solid var(--primary); background: #fff; color: var(--primary); font: inherit; font-weight: 800; cursor: pointer; text-decoration: none; box-sizing: border-box; }
+    #wz .wz-btn.pri { background: var(--primary); color: #fff; }
+    #wz .wz-btn.big { width: 100%; margin: 6px 0 16px; }
+    #wz .wz-foot .wz-btn { flex: 1; }
     /* ── Richiamo attenzione campanella notifiche non attive ── */
     .fab-btn.bell-attention {
       color: #dc2626;
@@ -2408,6 +2425,7 @@
       consultabile e svuotabile in qualsiasi momento. Da <strong>Personalizza</strong> scegli, per ogni tipo di avviso
       (allerta, sensori, avvisi, temporali, comunicazioni) e per ogni livello, se riceverlo, in silenzio, con suono
       o come allarme, e imposti le ore di quiete.
+      <button type="button" class="btn-notif-prefs" style="margin:10px 0 0" onclick="document.getElementById('info-modal')?.classList.remove('open'); avviaWizard(true)">Rivedi la guida iniziale</button>
     </p>
 
     <h3>Gestione emergenze (COC e squadre)</h3>
@@ -2778,6 +2796,7 @@ function snoozeApkBanner(days) {
 }
 
 function showApkBanner() {
+  if (window.WIZARD_DUE) return;
   if (apkBannerDismissed() || document.getElementById('install-banner')) return;
   const banner = document.createElement('div');
   banner.id = 'install-banner';
@@ -2810,7 +2829,7 @@ function showApkBanner() {
 }
 
 function showInstallBanner() {
-  if (!deferredInstallPrompt) return;
+  if (window.WIZARD_DUE || !deferredInstallPrompt) return;
   if (document.getElementById('install-banner')) return;
 
   const banner = document.createElement('div');
@@ -4948,16 +4967,8 @@ async function updateSubscribeButton() {
 // (o finché su iOS l'app non è ancora installata: senza installazione le notifiche
 // non potranno comunque mai attivarsi).
 function updateBellAttention() {
-  const bell = document.getElementById('btn-bell');
-  if (!bell) return;
-  // Niente animazione se le notifiche sono comunque irraggiungibili su
-  // questo dispositivo: non ha senso richiamare l'attenzione su un'azione
-  // che non può avere successo.
-  const needsAttention = SUPPORTS_PUSH && (
-    (IS_IOS && !IS_STANDALONE)
-    || (('Notification' in window) && Notification.permission === 'default')
-  );
-  bell.classList.toggle('bell-attention', needsAttention);
+  // La campanella non lampeggia più: la guida iniziale (una volta sola) spiega come attivare le notifiche.
+  document.getElementById('btn-bell')?.classList.remove('bell-attention');
 }
 
 document.addEventListener('DOMContentLoaded', updateBellAttention);
@@ -7470,7 +7481,7 @@ let IS_BRAVE = false;
 // screenshot, così ogni visitatore iOS la vede subito, in app, senza dover
 // cercare un tutorial altrove.
 function showIOSInstallBanner() {
-  if (!IS_IOS || IS_STANDALONE) return;
+  if (window.WIZARD_DUE || !IS_IOS || IS_STANDALONE) return;
   if (document.getElementById('ios-install-banner')) return;
   if (document.body.classList.contains('has-inapp-banner')) return;
 
@@ -7510,6 +7521,119 @@ function showIOSInstallBanner() {
   document.body.appendChild(banner);
 }
 setTimeout(showIOSInstallBanner, 3000);
+
+// ── GUIDA INIZIALE ───────────────────────────────────────────────────────────
+// Si apre una sola volta per contesto (Android, iPhone nel browser, app installata, computer): le
+// chiavi sono separate perché su iPhone l'app dalla Home ha uno spazio dati diverso da Safari, e lì
+// serve il passo delle notifiche. Su Android indirizza all'app (APK); sull'iPhone guida l'installazione.
+(function () {
+  const UA = navigator.userAgent;
+  const IPAD = /iPad/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const OS = IS_IOS ? (IPAD ? 'iPad' : 'iPhone') : /Android/i.test(UA) ? 'Android' : /Windows/i.test(UA) ? 'Windows' : /Mac/i.test(UA) ? 'Mac' : /CrOS/i.test(UA) ? 'ChromeOS' : /Linux|X11/i.test(UA) ? 'Linux' : 'il computer';
+  const BR = /EdgiOS|Edg\//.test(UA) ? 'Edge' : /OPR\/|OPiOS/.test(UA) ? 'Opera' : /FxiOS|Firefox/.test(UA) ? 'Firefox' : /CriOS|Chrome\//.test(UA) ? 'Chrome' : /SamsungBrowser/.test(UA) ? 'Samsung Internet' : /Safari/.test(UA) ? 'Safari' : 'il browser';
+  const MODO = IS_ANDROID ? 'android' : IS_STANDALONE ? 'standalone' : IS_IOS ? 'ios-browser' : 'desktop';
+  const KEY = 'cs_wizard_' + MODO;
+  const visto = () => { try { return !!localStorage.getItem(KEY); } catch { return true; } };
+  const segna = () => { try { localStorage.setItem(KEY, '1'); } catch {} };
+  const giaAttive = ('Notification' in window) && Notification.permission === 'granted';
+  const dovuta = !visto() && !((MODO === 'standalone' || MODO === 'desktop') && giaAttive);
+  window.WIZARD_DUE = dovuta;
+
+  const SHARE = '<svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="m8 7 4-4 4 4"/><path d="M5 11v9h14v-9"/></svg>';
+  const ADD = '<svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 8v8M8 12h8"/></svg>';
+  const BELL = '<svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>';
+  const PHONE = '<svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg>';
+
+  let pag = 0, el = null;
+
+  function statoNotifiche() {
+    if (!SUPPORTS_PUSH) return '<p class="wz-no">Questo dispositivo non supporta le notifiche.</p>';
+    if (!('Notification' in window)) return '';
+    if (Notification.permission === 'granted') return '<p class="wz-ok">✔ Notifiche attive</p>';
+    if (Notification.permission === 'denied') return '<p class="wz-no">Le notifiche sono bloccate. Si riattivano dalle impostazioni del browser (il lucchetto accanto all\'indirizzo) o del telefono.</p>';
+    return '';
+  }
+
+  const pNotifiche = () => ({
+    h: `<div class="wz-ico">${BELL}</div><h2>Attiva le notifiche</h2>
+      <p>Così ricevi un avviso non appena c'è una nuova allerta o un fiume supera la soglia, anche con l'app chiusa.</p>
+      <div id="wz-stato">${statoNotifiche()}</div>
+      ${SUPPORTS_PUSH ? '<button type="button" class="wz-btn pri big" data-az="attiva">Attiva le notifiche</button><p class="wz-note">Quando il telefono o il computer ti chiede il permesso, tocca «Consenti».</p>' : ''}`,
+  });
+  const pPersonalizza = () => ({
+    h: `<div class="wz-ico">${BELL}</div><h2>Scegli cosa ricevere</h2>
+      <p>Per ogni tipo di avviso (allerta, fiumi, chiusure, temporali) puoi decidere se riceverlo, in silenzio, con suono o come allarme.</p>
+      <button type="button" class="wz-btn pri big" data-az="prefs">Scegli le notifiche</button>
+      <p class="wz-note">Oppure salta: potrai farlo quando vuoi dal pulsante con la campanella.</p>`,
+  });
+
+  function pagine() {
+    if (MODO === 'android') return [{ solo: true, h: `<div class="wz-ico">${PHONE}</div><h2>Su Android usa l'app</h2>
+      <p>L'app CastelSafe è più affidabile del sito: le notifiche arrivano subito e c'è l'allarme sonoro.</p>
+      <a class="wz-btn pri big" data-apk href="${apkDirectUrl}" rel="noopener" data-az="apk">Scarica l'app</a>
+      <ol class="wz-note"><li>Tocca «Scarica l'app».</li><li>Apri il file scaricato.</li><li>Se te lo chiede, consenti l'installazione da questa fonte.</li></ol>` }];
+    if (MODO === 'standalone') return [pNotifiche(), pPersonalizza()];
+    if (MODO === 'ios-browser') {
+      const p = [];
+      if (BR !== 'Safari') p.push({ h: `<div class="wz-ico">${PHONE}</div><h2>Apri questa pagina con Safari</h2>
+        <p>Su ${OS} l'app si installa solo da Safari. Stai usando ${BR}.</p>
+        <button type="button" class="wz-btn pri big" data-az="copia">Copia il link</button>
+        <p class="wz-note">Apri Safari, tocca la barra in alto, incolla il link e premi Invio.</p>` });
+      p.push({ h: `<div class="wz-ico">${SHARE}</div><h2>1. Tocca «Condividi»</h2>
+        <p>Il pulsante ha un quadrato con una freccia verso l'alto. Su ${OS} è ${IPAD ? 'in alto a destra' : 'nella barra in basso, al centro'}.</p>` });
+      p.push({ h: `<div class="wz-ico">${ADD}</div><h2>2. «Aggiungi alla schermata Home»</h2>
+        <p>Scorri il menu verso l'alto se non lo vedi, tocca <strong>«Aggiungi alla schermata Home»</strong> e poi <strong>«Aggiungi»</strong> in alto a destra.</p>` });
+      p.push({ h: `<div class="wz-ico">${PHONE}</div><h2>3. Apri CastelSafe dalla Home</h2>
+        <p>Chiudi Safari e tocca l'icona di CastelSafe nella schermata Home.</p><p>Lì ti aiuteremo ad attivare le notifiche.</p>` });
+      return p;
+    }
+    // computer
+    const chrome = ['Chrome', 'Edge', 'Opera'].includes(BR);
+    const come = chrome
+      ? (deferredInstallPrompt ? '<button type="button" class="wz-btn pri big" data-az="installa">Installa come app</button>' : '<p>Nella barra dell\'indirizzo, a destra, clicca l\'icona <strong>«Installa»</strong>.</p>')
+      : BR === 'Safari' ? '<p>Dal menu <strong>File</strong> scegli <strong>«Aggiungi al Dock»</strong> (serve Safari 17 o successivo).</p>'
+      : '<p>' + BR + ' non installa le app: puoi usare il sito direttamente da qui. Vai al passo successivo.</p>';
+    return [{ h: `<div class="wz-ico">${PHONE}</div><h2>Installa CastelSafe</h2>
+      <p>Stai usando ${BR} su ${OS}. Installato, CastelSafe si apre come un programma, senza cercare il sito ogni volta.</p>${come}<p class="wz-note">È facoltativo: le notifiche funzionano anche senza.</p>` },
+      pNotifiche(), pPersonalizza()];
+  }
+
+  function chiudi() { el?.remove(); el = null; window.WIZARD_DUE = false; }
+
+  function render() {
+    const P = pagine(), n = P.length, c = P[Math.min(pag, n - 1)];
+    const ultima = pag >= n - 1;
+    el.innerHTML = `<div class="wz-top"><span>${n > 1 ? 'Passo ' + (pag + 1) + ' di ' + n : 'CastelSafe'}</span><button type="button" class="wz-btn" style="min-height:40px;padding:6px 14px;font-weight:700" data-az="chiudi">Non ora</button></div>
+      <div class="wz-bar"><i style="width:${Math.round((pag + 1) / n * 100)}%"></i></div>
+      <div class="wz-body">${c.h}</div>
+      <div class="wz-foot">${pag > 0 ? '<button type="button" class="wz-btn" data-az="indietro">Indietro</button>' : ''}${c.solo ? '<button type="button" class="wz-btn" data-az="chiudi">Continua con il sito</button>' : `<button type="button" class="wz-btn pri" data-az="${ultima ? 'chiudi' : 'avanti'}">${ultima ? 'Fine' : 'Avanti'}</button>`}</div>`;
+  }
+
+  async function azione(a, t) {
+    if (a === 'chiudi') return chiudi();
+    if (a === 'avanti') { pag++; return render(); }
+    if (a === 'indietro') { pag--; return render(); }
+    if (a === 'apk') { segna(); return; } // il link scarica da solo
+    if (a === 'copia') { try { await navigator.clipboard.writeText(location.href); t.textContent = '✔ Link copiato'; } catch { t.textContent = 'Copia il link dalla barra'; } return; }
+    if (a === 'installa') { const d = deferredInstallPrompt; if (!d) return; deferredInstallPrompt = null; d.prompt(); await d.userChoice; return render(); }
+    if (a === 'attiva') { t.disabled = true; t.textContent = 'Attivo…'; try { await subscribeUser(); } catch {} return render(); }
+    if (a === 'prefs') { chiudi(); if (typeof openNotifPrefs === 'function') openNotifPrefs(); return; }
+  }
+
+  window.avviaWizard = function (forza) {
+    if (el) return;
+    pag = 0;
+    el = document.createElement('div');
+    el.id = 'wz'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Guida iniziale');
+    el.addEventListener('click', (e) => { const t = e.target.closest('[data-az]'); if (t) azione(t.dataset.az, t); });
+    document.body.appendChild(el);
+    document.getElementById('install-banner')?.remove(); document.getElementById('ios-install-banner')?.remove();
+    segna();
+    render();
+  };
+
+  if (dovuta) setTimeout(() => { if (!document.getElementById('boot-loader')) window.avviaWizard(); else setTimeout(() => window.avviaWizard(), 2500); }, 2500);
+})();
 
 function urlBase64ToUint8Array(base64String) {
   const padding = '='.repeat((4 - base64String.length % 4) % 4);
