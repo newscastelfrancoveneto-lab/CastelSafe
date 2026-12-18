@@ -650,11 +650,14 @@ class Handler(SimpleHTTPRequestHandler):
                                                 ensure_ascii=False, indent=1), encoding="utf-8")
             for k in ("diario", "messaggi", "richieste", "presenze", "segnalazioni"):
                 db[k] = []
+            # fine evento: tutte le squadre in archivio (fuori servizio, senza postazione) e postazioni eliminate; il COC e' fisso
+            db["postazioni"] = []
             for s in db["squadre"]:
-                s["gps"] = None
-                if s["postazione_id"] and not luogo(db, s["postazione_id"]):  # era su una segnalazione ormai cancellata
-                    s.update(postazione_id="coc", partenza_id=None, stato="disponibile" if s["stato"] == "trasferimento" else s["stato"])
-            log(db, None, "Evento concluso: diario e registri azzerati (copia in data/archivio/" + nome + ")", "coc")
+                if not s.get("archiviata"):
+                    s["archiviata"] = now()
+                s.update(stato="fuori", postazione_id=None, partenza_id=None, gps=None)
+            db["sessioni"] = {k: v for k, v in db["sessioni"].items() if not v.get("squadra_id")}  # le squadre non entrano piu'
+            log(db, None, "Evento concluso: squadre archiviate, postazioni eliminate, diario e registri azzerati (copia in data/archivio/" + nome + ")", "coc")
             return 200, {"archivio": nome}, True
 
         if parts == ["messaggi"] and m == "POST":

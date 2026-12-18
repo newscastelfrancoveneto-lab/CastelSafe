@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#8d021f">
 <!-- da cambiare a ogni pubblicazione: è il numero che fa comparire «Nuova versione» nelle pagine già aperte -->
-<meta name="versione" content="2026-12-17-3">
+<meta name="versione" content="2026-12-18-1">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>CastelSafe - Gestione emergenze</title>
@@ -2221,7 +2221,7 @@ document.addEventListener('click', async (e) => {
     else if (act === 'go-gps') { mostraMappa(); render(); map.setView([s.gps.lat, s.gps.lon], 17); }
     else if (act === 'report') await report();
     else if (act === 'concludi') {
-      if (!confirm('CONCLUDERE L\'EVENTO?\n\nVerranno cancellati: diario, messaggi, richieste, presenze e posizioni GPS delle squadre.\nSquadre, postazioni e dati del COC restano.\n\nPrima conviene scaricare il "Report evento (PDF)". Una copia completa viene comunque salvata sul server (cartella data/archivio).')) return;
+      if (!confirm('CONCLUDERE L\'EVENTO?\n\nVerranno cancellati: diario, messaggi, richieste, presenze e posizioni GPS delle squadre.\nLe squadre vanno tutte in archivio (si possono ripristinare) e le postazioni vengono eliminate: restano i dati e la sede del COC.\n\nPrima conviene scaricare il "Report evento (PDF)". Una copia completa viene comunque salvata sul server (cartella data/archivio).')) return;
       const r = await api('POST', 'evento/concludi', { conferma: 'CONCLUDI' });
       await reload(); toast('Evento concluso. Copia salvata: ' + r.archivio);
     }

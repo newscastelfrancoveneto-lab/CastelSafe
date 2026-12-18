@@ -169,7 +169,10 @@ try:
     r = call("POST", "evento/concludi", {"conferma": "CONCLUDI"}, coc)
     assert r[0] == 200 and (tmp / "data" / "archivio" / r[1]["archivio"]).exists()
     st = call("GET", "stato", tok=coc)[1]
-    assert len(st["diario"]) == 1 and not st["messaggi"] and not st["richieste"] and not st["presenze"] and st["squadre"]
+    assert len(st["diario"]) == 1 and not st["messaggi"] and not st["richieste"] and not st["presenze"]
+    # fine evento: squadre tutte in archivio (fuori servizio, senza postazione), postazioni eliminate, il COC resta
+    assert not st["squadre"] and st["archiviate"] and not st["postazioni"] and st["coc"]
+    assert all(s["stato"] == "fuori" and s["postazione_id"] is None and s["archiviata"] for s in st["archiviate"])
     # segnalazioni dei cittadini: solo il COC le gestisce, e una segnalazione aperta è una destinazione come una postazione
     sg = {"tipo": "allagamento", "gravita": "rosso", "testo": "Cantina allagata", "indirizzo": "Via Brenta 1", "lat": 45.68, "lon": 11.92,
           "contatto": {"nome": "Anna Finta", "telefono": "340 000 0000"}}
