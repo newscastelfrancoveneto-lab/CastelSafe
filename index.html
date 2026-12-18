@@ -4689,10 +4689,17 @@ function getClosureAlertDateRange(properties = {}) {
   };
 }
 
+// Fascia giornaliera (daily): l'orario vale ogni giorno del periodo, es. una settimana dalle 8 alle 10.
+function inFasciaGiornaliera(startTime, endTime, now) {
+  const t = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+  const s = startTime || '00:00', e = endTime || '23:59';
+  return s <= e ? (t >= s && t <= e) : (t >= s || t <= e); // se finisce "prima" di quando inizia attraversa la mezzanotte
+}
 function getClosureAlertStatus(properties = {}, now = new Date()) {
   const { start, end } = getClosureAlertDateRange(properties);
   if (end && end < now) return 'ended';
   if (start && start > now) return 'upcoming';
+  if (properties.daily && !inFasciaGiornaliera(properties.startTime, properties.endTime, now)) return 'upcoming';
   return 'active';
 }
 
@@ -4775,7 +4782,7 @@ function closureAlertPopupHtml(properties = {}) {
     <div style="margin-top:6px;color:#334155;">${description}</div>
     ${namesHtml}
     <div style="margin-top:8px;font-size:0.78rem;color:#64748b;">
-      <strong>Periodo:</strong> ${startDate} ${startTime} → ${endDate} ${endTime}
+      <strong>Periodo:</strong> ${properties.daily ? `dal ${startDate} al ${endDate}, ogni giorno dalle ${startTime} alle ${endTime}` : `${startDate} ${startTime} → ${endDate} ${endTime}`}
     </div>
   </div>`;
 }
@@ -5151,6 +5158,17 @@ const LayerSwitcher = L.Control.extend({
   }
 });
 map.addControl(new LayerSwitcher());
+
+// i livelli spenti si ricordano tra una visita e l'altra (il radar no: riparte sempre spento)
+{
+  const ids = ['toggle-waterways', 'filter-waiting', 'filter-camp', 'filter-staging', 'toggle-closures', 'toggle-sede-pc'];
+  let spenti = [];
+  try { spenti = JSON.parse(localStorage.getItem('layersOff') || '[]'); } catch (e) {}
+  ids.forEach(id => { const cb = document.getElementById(id); if (cb && spenti.includes(id)) { cb.checked = false; cb.dispatchEvent(new Event('change')); } });
+  document.querySelector('.layer-control-menu')?.addEventListener('change', () => {
+    try { localStorage.setItem('layersOff', JSON.stringify(ids.filter(id => { const cb = document.getElementById(id); return cb && !cb.checked; }))); } catch (e) {}
+  });
+}
 
 
 // ── MARKER STAZIONI ───────────────────────────────────────────────────────────

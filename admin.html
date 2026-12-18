@@ -116,8 +116,8 @@
 
     /* ---------- modalità "Condividi chiusura" ---------- */
     #share-live-map{position:absolute;inset:0;z-index:1;background:#dfe3e8;}
-    #share-live-map .leaflet-control-attribution{display:none;}
     .share-caption{position:absolute;left:0;right:0;z-index:15;text-align:center;color:#fff;font-weight:800;font-family:'Public Sans',sans-serif;padding:10px 12px;text-shadow:0 1px 4px rgba(0,0,0,.7);pointer-events:none;font-size:4.4cqw;line-height:1.3;display:none;}
+    .share-attr{position:absolute;right:0;bottom:0;z-index:20;display:none;background:rgba(255,255,255,.88);color:#333;font:11px/1.3 sans-serif;font-size:max(9px,2.1cqw);padding:1px 6px;pointer-events:none;}
     .share-caption-top{top:0;background:linear-gradient(180deg,rgba(0,0,0,.62) 0%,rgba(0,0,0,.62) 55%,transparent 100%);}
     .share-caption-bottom{bottom:0;background:linear-gradient(0deg,rgba(0,0,0,.62) 0%,rgba(0,0,0,.62) 55%,transparent 100%);}
     #share-editor-modal{position:fixed;inset:0;background:rgba(15,17,23,.8);z-index:5000;display:none;align-items:center;justify-content:center;padding:14px;}
@@ -518,6 +518,7 @@
           </div>
           <div class="row"><div><label>Data inizio</label><input id="startDate" type="date" /></div><div><label>Ora inizio</label><input id="startTime" type="time" /></div></div>
           <div class="row"><div><label>Data fine</label><input id="endDate" type="date" /></div><div><label>Ora fine</label><input id="endTime" type="time" /></div></div>
+          <label style="display:flex;align-items:center;gap:8px;margin:0;cursor:pointer;"><input id="dailyClosure" type="checkbox" style="width:auto;margin:0;" />Fascia giornaliera: l'orario vale ogni giorno del periodo (es. una settimana, ogni giorno dalle 8 alle 10)</label>
           <label style="display:flex;align-items:center;gap:8px;margin:0;cursor:pointer;"><input id="silentClosure" type="checkbox" style="width:auto;margin:0;" />Non inviare la notifica push (la chiusura compare solo sulla mappa)</label>
           <div id="state"></div>
         </div>
@@ -580,6 +581,7 @@
           <div id="share-overlay"></div>
           <div id="shareDateBanner" class="share-caption share-caption-top"></div>
           <div id="shareTimeBanner" class="share-caption share-caption-bottom"></div>
+          <div id="shareAttr" class="share-attr">© OpenStreetMap contributors</div>
           <div class="share-sign-panel" id="shareSignPanel">
             <div class="share-sign-panel-head">
               <input type="text" id="shareSignSearch" placeholder="Filtra per nome (facoltativo, es. strada chiusa)...">
@@ -1268,13 +1270,15 @@ async function saveData(fc) {
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
 }
 function getAlertDateRange(properties = {}) { const startDate = properties.startDate || ''; const endDate = properties.endDate || ''; const startTime = properties.startTime || '00:00'; const endTime = properties.endTime || '23:59'; const start = startDate ? new Date(`${startDate}T${startTime}`) : null; const end = endDate ? new Date(`${endDate}T${endTime}`) : null; return { start: start && !Number.isNaN(start.getTime()) ? start : null, end: end && !Number.isNaN(end.getTime()) ? end : null }; }
-function getAlertStatus(properties = {}, now = new Date()) { const { start, end } = getAlertDateRange(properties); if (end && end < now) return 'ended'; if (start && start > now) return 'upcoming'; return 'active'; }
+// Fascia giornaliera (daily): l'orario vale ogni giorno del periodo, es. una settimana dalle 8 alle 10.
+function inFasciaGiornaliera(startTime, endTime, now) { const t = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0'); const s = startTime || '00:00', e = endTime || '23:59'; return s <= e ? (t >= s && t <= e) : (t >= s || t <= e); }
+function getAlertStatus(properties = {}, now = new Date()) { const { start, end } = getAlertDateRange(properties); if (end && end < now) return 'ended'; if (start && start > now) return 'upcoming'; if (properties.daily && !inFasciaGiornaliera(properties.startTime, properties.endTime, now)) return 'upcoming'; return 'active'; }
 function styleByStatus(status) { if (status === 'upcoming') return { color:'#f97316', fillColor:'#fed7aa', weight:3, fillOpacity:.35 }; return { color:'#dc2626', fillColor:'#fca5a5', weight:3, fillOpacity:.35 }; }
 function style() { return styleByStatus('active'); }
 function resetDraft() { const previouslySelected = [...selectedOSMIds]; draftGeometry = null; draftPieceNames = []; selectedOSMFeatures = []; selectedOSMIds = new Set(); selectedLineRanges.clear(); if (trimHandlesLayer) trimHandlesLayer.clearLayers(); draftLayer.clearLayers(); previouslySelected.forEach(restyleOsmFeature); document.getElementById('state').textContent = 'Bozza cancellata. Seleziona nuovi elementi.'; }
 function setMode(editingEnabled) { if (!editingEnabled) endEdit(); isEditingMode = Boolean(editingEnabled); const modeButton = document.getElementById('modeToggleBtn'); const panelTitle = document.getElementById('panelTitle'); const panelHint = document.getElementById('panelHint'); const saveBtn = document.getElementById('saveBtn'); const clearDraftBtn = document.getElementById('clearDraftBtn'); modeButton.textContent = isEditingMode ? 'Modalità editing (OSM)' : 'Modalità avvisi attivi'; panelTitle.textContent = isEditingMode ? 'Nuovo avviso chiusura' : 'Avvisi attivi (Sola lettura)'; panelHint.textContent = isEditingMode ? "La geometria viene presa da OpenStreetMap: i dati dell'area visibile si aggiornano automaticamente mentre scorri la mappa (avvicinati almeno a zoom 15). Clicca sulla mappa per selezionare o deselezionare più elementi OSM insieme. Su una via selezionata trascina i pallini verdi alle estremità per limitare la chiusura a un tratto parziale." : 'Visualizzazione di sola lettura degli avvisi già attivi sulla mappa.'; saveBtn.style.display = isEditingMode ? 'inline-flex' : 'none'; clearDraftBtn.style.display = isEditingMode ? 'inline-flex' : 'none'; if (!map) return; if (isEditingMode) { map.addLayer(osmSourceLayer); map.addLayer(draftLayer); map.addLayer(trimHandlesLayer); map.on('moveend', scheduleOsmLoad); scheduleOsmLoad(); } else { map.off('moveend', scheduleOsmLoad); clearTimeout(osmLoadTimer); if (osmFetchController) osmFetchController.abort(); map.removeLayer(osmSourceLayer); map.removeLayer(draftLayer); map.removeLayer(trimHandlesLayer); document.getElementById('state').textContent = 'Sei in visualizzazione avvisi attivi.'; setOsmLoaderState(false, 'Caricamento OSM disattivato'); } }
 async function refreshAlerts() { await loadData(); const fc = getData(); const allFeatures = fc.features || []; const now = new Date(); const features = allFeatures; if (features.length !== allFeatures.length) await saveData({ ...fc, features }); alertsLayer.clearLayers(); L.geoJSON({ type:'FeatureCollection', features }, { style: (feature) => styleByStatus(getAlertStatus(feature.properties || {}, now)), pointToLayer: (feature,latlng) => L.circleMarker(latlng, { ...styleByStatus(getAlertStatus(feature.properties || {}, now)), radius:8 }), onEachFeature: (f,l) => { const p = f.properties || {}; const osmNames = Array.isArray(p.osmNames) ? p.osmNames.filter(Boolean) : []; const namesHtml = osmNames.length ? `<br><small><strong>Aree:</strong> ${osmNames.join(', ')}</small>` : ''; l.bindPopup(`<strong>${p.title || 'Avviso'}</strong><br>${p.description || ''}${namesHtml}<br><small>${formatItDate(p.startDate) || '-'} ${p.startTime || '--:--'} → ${formatItDate(p.endDate) || '-'} ${p.endTime || '--:--'}</small>`); } }).addTo(alertsLayer); renderAlertsList(features, now); }
-function renderAlertsList(features, now = new Date()) { const list = document.getElementById('alertsList'); if (!list) return; if (!features.length) { list.innerHTML = '<div class="empty">Nessun avviso attualmente presente.</div>'; return; } list.innerHTML = features.map((feature, index) => { const p = feature.properties || {}; const id = p.id || ''; const status = getAlertStatus(p, now); const itemClass = status === 'upcoming' ? 'alert-upcoming' : 'alert-active'; const osmNames = Array.isArray(p.osmNames) ? p.osmNames.filter(Boolean) : []; const namesText = osmNames.length ? `<p class="alert-desc"><strong>Aree:</strong> ${osmNames.join(', ')}</p>` : ''; return `<div class="alert-item ${itemClass}"><div class="alert-head"><p class="alert-title">${p.title || `Avviso #${index + 1}`}</p><div style="display:flex;gap:6px;flex:none;"><button class="btn-ghost btn-small" data-edit-index="${index}" title="Modifica avviso">Modifica</button><button class="btn-ghost btn-small btn-share-alert" data-share-index="${index}" title="Condividi chiusura" aria-label="Condividi chiusura"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.59 13.51 15.42 17.49"/><path d="M15.41 6.51 8.59 10.49"/></svg></button><button class="btn-danger btn-small" data-alert-id="${id}" data-alert-index="${index}">Elimina</button></div></div><p class="alert-meta"><svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>${formatItDate(p.startDate) || '-'} ${p.startTime || '--:--'} &rarr; ${formatItDate(p.endDate) || '-'} ${p.endTime || '--:--'}</p><p class="alert-desc">${p.description || 'Nessuna descrizione.'}</p>${namesText}</div>`; }).join(''); }
+function renderAlertsList(features, now = new Date()) { const list = document.getElementById('alertsList'); if (!list) return; if (!features.length) { list.innerHTML = '<div class="empty">Nessun avviso attualmente presente.</div>'; return; } list.innerHTML = features.map((feature, index) => { const p = feature.properties || {}; const id = p.id || ''; const status = getAlertStatus(p, now); const itemClass = status === 'upcoming' ? 'alert-upcoming' : 'alert-active'; const osmNames = Array.isArray(p.osmNames) ? p.osmNames.filter(Boolean) : []; const namesText = osmNames.length ? `<p class="alert-desc"><strong>Aree:</strong> ${osmNames.join(', ')}</p>` : ''; return `<div class="alert-item ${itemClass}"><div class="alert-head"><p class="alert-title">${p.title || `Avviso #${index + 1}`}</p><div style="display:flex;gap:6px;flex:none;"><button class="btn-ghost btn-small" data-edit-index="${index}" title="Modifica avviso">Modifica</button><button class="btn-ghost btn-small btn-share-alert" data-share-index="${index}" title="Condividi chiusura" aria-label="Condividi chiusura"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.59 13.51 15.42 17.49"/><path d="M15.41 6.51 8.59 10.49"/></svg></button><button class="btn-danger btn-small" data-alert-id="${id}" data-alert-index="${index}">Elimina</button></div></div><p class="alert-meta"><svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>${p.daily ? `dal ${formatItDate(p.startDate) || '-'} al ${formatItDate(p.endDate) || '-'}, ogni giorno dalle ${p.startTime || '--:--'} alle ${p.endTime || '--:--'}` : `${formatItDate(p.startDate) || '-'} ${p.startTime || '--:--'} &rarr; ${formatItDate(p.endDate) || '-'} ${p.endTime || '--:--'}`}</p><p class="alert-desc">${p.description || 'Nessuna descrizione.'}</p>${namesText}</div>`; }).join(''); }
 function geometryFromDraft() { return draftGeometry; }
 // ── MODIFICA DI UN AVVISO ESISTENTE ─────────────────────────────────────────
 // I pezzi della geometria salvata tornano nella selezione come elementi
@@ -1288,6 +1292,7 @@ function startEdit(index) {
   editingAlert = { id: p.id || null, index, legacyNames: Array.isArray(p.osmNames) ? p.osmNames : [] };
   ['title','description','startDate','startTime','endDate','endTime'].forEach((id) => { document.getElementById(id).value = p[id] || ''; });
   document.getElementById('silentClosure').checked = Boolean(p.silent);
+  document.getElementById('dailyClosure').checked = Boolean(p.daily);
   const names = Array.isArray(p.pieceNames) ? p.pieceNames : [];
   splitGeometry(feature.geometry).forEach((geometry, i) => selectOSMFeature({ type:'Feature', geometry, properties:{ _osmId:`edit/${i}`, _osmType:'edit', _editPiece:true, name: names[i] || null } }));
   document.getElementById('panelTitle').textContent = 'Modifica avviso';
@@ -1477,6 +1482,7 @@ document.getElementById('saveBtn').onclick = async () => {
         osmNames: allNames,
         pieceNames: draftPieceNames,
         silent: document.getElementById('silentClosure').checked,
+        daily: document.getElementById('dailyClosure').checked,
         updatedAt: new Date().toISOString()
       }
     };
@@ -1489,6 +1495,7 @@ document.getElementById('saveBtn').onclick = async () => {
     document.getElementById('title').value = '';
     document.getElementById('description').value = '';
     document.getElementById('silentClosure').checked = false;
+    document.getElementById('dailyClosure').checked = false;
 
     setMode(false);
 
@@ -1508,7 +1515,7 @@ document.getElementById('saveBtn').onclick = async () => {
   }
 };
                          
-document.getElementById('deleteAllBtn').onclick = async () => { if (!confirm('Sei sicuro di voler eliminare TUTTI gli avvisi?')) return; await saveData({ type:'FeatureCollection', features:[] }); await refreshAlerts(); }; document.getElementById('alertsList').onclick = async (event) => { const button = event.target.closest('button[data-alert-id]'); if (!button) return; const alertId = button.getAttribute('data-alert-id'); const alertIndex = Number(button.getAttribute('data-alert-index')); if (!confirm('Eliminare questo avviso?')) return; const fc = getData(); fc.features = (fc.features || []).filter((feature, index) => alertId ? feature?.properties?.id !== alertId : index !== alertIndex); await saveData(fc); await refreshAlerts(); }; document.getElementById('alertsList').addEventListener('click', (event) => { const editBtn = event.target.closest('[data-edit-index]'); if (editBtn) startEdit(Number(editBtn.getAttribute('data-edit-index'))); }); document.getElementById('cancelEditBtn').onclick = () => { resetDraft(); ['title','description'].forEach((id) => { document.getElementById(id).value = ''; }); document.getElementById('silentClosure').checked = false; setMode(false); }; document.getElementById('alertsList').addEventListener('click', (event) => { const shareBtn = event.target.closest('.btn-share-alert'); if (!shareBtn) return; const idx = Number(shareBtn.getAttribute('data-share-index')); const fc = getData(); const feature = (fc.features || [])[idx]; if (feature) openShareEditor(feature); }); }
+document.getElementById('deleteAllBtn').onclick = async () => { if (!confirm('Sei sicuro di voler eliminare TUTTI gli avvisi?')) return; await saveData({ type:'FeatureCollection', features:[] }); await refreshAlerts(); }; document.getElementById('alertsList').onclick = async (event) => { const button = event.target.closest('button[data-alert-id]'); if (!button) return; const alertId = button.getAttribute('data-alert-id'); const alertIndex = Number(button.getAttribute('data-alert-index')); if (!confirm('Eliminare questo avviso?')) return; const fc = getData(); fc.features = (fc.features || []).filter((feature, index) => alertId ? feature?.properties?.id !== alertId : index !== alertIndex); await saveData(fc); await refreshAlerts(); }; document.getElementById('alertsList').addEventListener('click', (event) => { const editBtn = event.target.closest('[data-edit-index]'); if (editBtn) startEdit(Number(editBtn.getAttribute('data-edit-index'))); }); document.getElementById('cancelEditBtn').onclick = () => { resetDraft(); ['title','description'].forEach((id) => { document.getElementById(id).value = ''; }); document.getElementById('silentClosure').checked = false; document.getElementById('dailyClosure').checked = false; setMode(false); }; document.getElementById('alertsList').addEventListener('click', (event) => { const shareBtn = event.target.closest('.btn-share-alert'); if (!shareBtn) return; const idx = Number(shareBtn.getAttribute('data-share-index')); const fc = getData(); const feature = (fc.features || [])[idx]; if (feature) openShareEditor(feature); }); }
 
 // ── MODALITÀ "CONDIVIDI CHIUSURA" ───────────────────────────────────────────
 // Cattura uno screenshot dell'area della mappa interessata dalla chiusura e
@@ -1567,10 +1574,14 @@ function buildShareCaptions(props = {}) {
   const startTime = props.startTime || '';
   const endTime = props.endTime || '';
   let timeText = '';
-  if (startTime && endTime) timeText = `Dalle ${startTime} alle ${endTime}`;
+  if (startTime && endTime) timeText = props.daily ? `Ogni giorno dalle ${startTime} alle ${endTime}` : `Dalle ${startTime} alle ${endTime}`;
   else if (startTime) timeText = `Dalle ${startTime}`;
   else if (endTime) timeText = `Fino alle ${endTime}`;
 
+  // Chiusura continua su più giorni: «Dal 14/12/2026 dalle ore 08:00» / «al 20/12/2026 alle ore 10:00» (con la fascia giornaliera l'orario vale ogni giorno)
+  if (!props.daily && startDate && endDate && startDate !== endDate && startTime && endTime) {
+    return { daysText: `Dal ${startDate} dalle ore ${startTime}`, timeText: `al ${endDate} alle ore ${endTime}` };
+  }
   return { daysText, timeText };
 }
 
@@ -1623,7 +1634,7 @@ document.getElementById('sharePreviewBtn').onclick = () => {
   const endDate = document.getElementById('endDate').value;
   const startTime = document.getElementById('startTime').value;
   const endTime = document.getElementById('endTime').value;
-  openShareEditor({ type:'Feature', geometry, properties: { id:'draft-preview', title, description, startDate, endDate, startTime, endTime } });
+  openShareEditor({ type:'Feature', geometry, properties: { id:'draft-preview', title, description, startDate, endDate, startTime, endTime, daily: document.getElementById('dailyClosure').checked } });
 };
 
 // ── Fase 1: inquadratura, con una mini-mappa live dentro il pannello ────────
@@ -1654,8 +1665,9 @@ function enterLivePositioning(feature, { autoFit = false } = {}) {
   statusEl.className = ''; statusEl.textContent = '';
 
   if (!shareLiveMap) {
-    shareLiveMap = L.map('share-live-map', { attributionControl:false, zoomControl:true, maxZoom:22 });
-    shareLiveTileLayer = L.tileLayer(`https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png?v=${TILE_CACHE_BUSTER}`, { maxZoom:22, crossOrigin:true }).addTo(shareLiveMap);
+    shareLiveMap = L.map('share-live-map', { attributionControl:true, zoomControl:true, maxZoom:22 });
+    shareLiveMap.attributionControl.setPrefix(false);
+    shareLiveTileLayer = L.tileLayer(`https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png?v=${TILE_CACHE_BUSTER}`, { maxZoom:22, crossOrigin:true, attribution:'<a href="https://www.openstreetmap.org/copyright" target="_blank">© OpenStreetMap contributors</a>' }).addTo(shareLiveMap);
   }
   if (shareLiveHighlightLayer) { shareLiveMap.removeLayer(shareLiveHighlightLayer); shareLiveHighlightLayer = null; }
 
@@ -1760,6 +1772,8 @@ async function captureFromLiveMap() {
 
     const dataUrl = renderLiveMapToCanvas();
     document.getElementById('share-bg-img').src = dataUrl;
+    document.getElementById('shareAttr').style.display = 'block'; // lo sfondo è la mappa OSM: attribuzione obbligatoria, sopra le fasce
+    document.getElementById('shareAttr').style.bottom = document.getElementById('shareTimeBanner').style.display === 'none' ? '0' : 'calc(4.4cqw * 1.3 + 24px)'; // sopra la fascia degli orari
     setSharePhase('editing');
   } catch (err) {
     console.error('Cattura screenshot mappa fallita:', err);
@@ -1779,6 +1793,7 @@ document.getElementById('shareUploadInput').addEventListener('change', (e) => {
     img.onload = () => {
       document.getElementById('share-stage').style.aspectRatio = `${img.naturalWidth} / ${img.naturalHeight}`;
       document.getElementById('share-bg-img').src = reader.result;
+      document.getElementById('shareAttr').style.display = 'none'; // foto propria: nessuna mappa OSM
       setSharePhase('editing');
       const statusEl = document.getElementById('share-status-msg');
       statusEl.className = ''; statusEl.textContent = 'Foto caricata.';
