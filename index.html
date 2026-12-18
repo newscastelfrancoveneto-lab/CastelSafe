@@ -7630,7 +7630,9 @@ const NP_VOCE_COMUNICAZIONI = { key: 'comunicazioni', titolo: 'Comunicazioni', s
 const NP_VOCI_SENSORI = NP_STAZIONI.flatMap(st => Object.keys(st.soglie).map(t => ({
   key: `sens_${st.id}_${t}`, titolo: NP_SENSORI_LABEL[t] || t, livelli: NP_LIVELLI4, stazione: st.id, soglie: st.soglie[t]
 })));
-const NP_TUTTE = [NP_VOCE_ALLERTA, ...NP_VOCI_SENSORI, NP_VOCE_AVVISI, NP_VOCE_COMUNICAZIONI];
+const NP_VOCE_TEMPORALI = { key: 'temporali', titolo: 'Temporali in arrivo', sub: 'Celle temporalesche in avvicinamento a Castelfranco, dal radar', livelli: ['ROSSO', 'ARANCIONE', 'GIALLO'] };
+const NP_VOCE_TEMPORALI_INFO = { key: 'temporali_info', titolo: 'Temporali: avviso informativo', sub: 'Cella forte entro 30 km: più in anticipo ma meno certo. Spento di default', livelli: ['NESSUNO'] };
+const NP_TUTTE = [NP_VOCE_ALLERTA, ...NP_VOCI_SENSORI, NP_VOCE_AVVISI, NP_VOCE_COMUNICAZIONI, NP_VOCE_TEMPORALI, NP_VOCE_TEMPORALI_INFO];
 
 let npPrefs = null;
 let npLoadOk = false;
@@ -7639,6 +7641,7 @@ let npEventsReady = false;
 
 // Come l'APK: rientri, fine allerta e chiusure arrivano muti, il resto con suono.
 function npDefault(voceKey, livello) {
+  if (voceKey === 'temporali_info') return 'NO';
   return (voceKey === 'avvisi' || livello === 'VERDE') ? 'SILENZIOSA' : 'SUONO';
 }
 function npModo(v, l) {
@@ -7771,6 +7774,8 @@ function npEtichetta(v, l) {
     const nome = { GIALLO: 'gialla', ARANCIONE: 'arancione', ROSSO: 'rossa' }[l];
     return `Soglia ${nome} (≥ ${String(v.soglie[i]).replace('.', ',')})`;
   }
+  if (v.key === 'temporali') return { ROSSO: 'Temporale rosso', ARANCIONE: 'Temporale arancione', GIALLO: 'Temporale giallo' }[l];
+  if (v.key === 'temporali_info') return 'Cella forte entro 30 km (informativo)';
   return v.key === 'avvisi' ? 'Ogni nuova chiusura o divieto' : 'Ogni messaggio';
 }
 
@@ -7849,6 +7854,8 @@ function npRender() {
   });
   h += '<div class="np-section">Avvisi e comunicazioni</div>';
   h += `<div class="np-card">${npSingleHtml(NP_VOCE_AVVISI)}${npSingleHtml(NP_VOCE_COMUNICAZIONI)}</div>`;
+  h += '<div class="np-section">Temporali</div>';
+  h += `<div class="np-card">${npVoceHtml(NP_VOCE_TEMPORALI, open.has('temporali'))}${npSingleHtml(NP_VOCE_TEMPORALI_INFO)}</div>`;
   h += '<div class="np-section">Ore di quiete</div><div class="np-card">';
   h += `<label class="np-row"><div class="np-row-text"><div class="np-voce-title">Ore di quiete</div><div class="np-card-sub">In questa fascia le notifiche con suono arrivano in silenzio. Quelle su «Allarme» suonano comunque.</div></div><input type="checkbox" id="np-quiete"${npPrefs.quiete ? ' checked' : ''}></label>`;
   if (npPrefs.quiete) {

@@ -2,7 +2,7 @@
 // modifica index.html (o altri asset), anche se sw.js non cambia altrimenti.
 // È l'unico modo per cui il browser rileva una nuova versione disponibile e
 // mostra il badge "Aggiornamento disponibile" nell'app.
-const APP_VERSION = '2026-12-16-16';
+const APP_VERSION = '2026-12-18-1';
 
 // Cache dedicata alle icone usate dalle notifiche: le pre-carichiamo così
 // sono sempre disponibili anche se la rete è debole/assente nel momento
@@ -134,6 +134,7 @@ function readNotifPrefs() {
 const NOTIF_VIBRA_ALLARME = [600, 200, 600, 200, 600, 200, 1200, 400, 1200];
 
 function notifDefaultModo(voce, livello) {
+  if (voce === 'temporali_info') return 'NO';
   return (voce === 'avvisi' || livello === 'VERDE') ? 'SILENZIOSA' : 'SUONO';
 }
 
