@@ -2763,7 +2763,7 @@ window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
   deferredInstallPrompt = e;
 
-  if (!IS_ANDROID) setTimeout(showInstallBanner, 3000);
+  // il banner «Installa» è sostituito dalla guida iniziale (passo «Installa» su computer)
 });
 
 if (IS_ANDROID) setTimeout(showApkBanner, 3000);
@@ -7520,7 +7520,7 @@ function showIOSInstallBanner() {
   `;
   document.body.appendChild(banner);
 }
-setTimeout(showIOSInstallBanner, 3000);
+// (il banner iOS «Condividi → Aggiungi a Home» è sostituito dalla guida iniziale)
 
 // ── GUIDA INIZIALE ───────────────────────────────────────────────────────────
 // Si apre una sola volta per contesto (Android, iPhone nel browser, app installata, computer): le
@@ -7534,7 +7534,7 @@ setTimeout(showIOSInstallBanner, 3000);
   const MODO = IS_ANDROID ? 'android' : IS_STANDALONE ? 'standalone' : IS_IOS ? 'ios-browser' : 'desktop';
   const KEY = 'cs_wizard_' + MODO;
   const visto = () => { try { return !!localStorage.getItem(KEY); } catch { return true; } };
-  const segna = () => { try { localStorage.setItem(KEY, '1'); } catch {} };
+  const segna = () => { try { localStorage.setItem(KEY, '1'); } catch {} if (MODO === 'android') snoozeApkBanner(3); }; // su Android il banner «Scarica l'app» non si ripete subito dopo la guida
   const giaAttive = ('Notification' in window) && Notification.permission === 'granted';
   const dovuta = !visto() && !((MODO === 'standalone' || MODO === 'desktop') && giaAttive);
   window.WIZARD_DUE = dovuta;
@@ -7613,7 +7613,7 @@ setTimeout(showIOSInstallBanner, 3000);
     if (a === 'chiudi') return chiudi();
     if (a === 'avanti') { pag++; return render(); }
     if (a === 'indietro') { pag--; return render(); }
-    if (a === 'apk') { segna(); return; } // il link scarica da solo
+    if (a === 'apk') { segna(); snoozeApkBanner(30); return; } // il link scarica da solo
     if (a === 'copia') { try { await navigator.clipboard.writeText(location.href); t.textContent = '✔ Link copiato'; } catch { t.textContent = 'Copia il link dalla barra'; } return; }
     if (a === 'installa') { const d = deferredInstallPrompt; if (!d) return; deferredInstallPrompt = null; d.prompt(); await d.userChoice; return render(); }
     if (a === 'attiva') { t.disabled = true; t.textContent = 'Attivo…'; try { await subscribeUser(); } catch {} return render(); }
@@ -7632,7 +7632,12 @@ setTimeout(showIOSInstallBanner, 3000);
     render();
   };
 
-  if (dovuta) setTimeout(() => { if (!document.getElementById('boot-loader')) window.avviaWizard(); else setTimeout(() => window.avviaWizard(), 2500); }, 2500);
+  // parte appena la schermata di caricamento è sparita (il caricamento nasconde l'elemento, non lo toglie), al massimo dopo 6 s
+  if (dovuta) { let t = 0; const att = setInterval(() => {
+    t += 250;
+    const l = document.getElementById('boot-loader');
+    if (t >= 500 && (!l || l.classList.contains('boot-loader-hidden') || t >= 6000)) { clearInterval(att); window.avviaWizard(); }
+  }, 250); }
 })();
 
 function urlBase64ToUint8Array(base64String) {
@@ -7660,7 +7665,7 @@ async function subscribeUser() {
   // questo controllo la subscribe fallirebbe silenziosamente (vedi commento
   // su IS_IOS/IS_STANDALONE più sopra). Mostriamo le istruzioni invece di provarci.
   if (IS_IOS && !IS_STANDALONE) {
-    showIOSInstallBanner();
+    avviaWizard(true);
     return;
   }
 
