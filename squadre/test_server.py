@@ -173,6 +173,18 @@ try:
     # fine evento: squadre tutte in archivio (fuori servizio, senza postazione), postazioni eliminate, il COC resta
     assert not st["squadre"] and st["archiviate"] and not st["postazioni"] and st["coc"]
     assert all(s["stato"] == "fuori" and s["postazione_id"] is None and s["archiviata"] for s in st["archiviate"])
+    # apertura/chiusura emergenza: chiusa dopo concludi, si riapre col nome; le passate si rileggono
+    assert st["evento"]["aperto"] is False
+    assert call("POST", "evento/concludi", {"conferma": "CONCLUDI"}, coc)[0] == 400  # già chiusa
+    assert call("POST", "evento/apri", {"nome": ""}, coc)[0] == 400 and call("POST", "evento/apri", {"nome": "X"}, None)[0] == 401
+    lista = call("GET", "eventi", tok=coc)[1]
+    assert lista[0]["file"] == r[1]["archivio"] and lista[0]["n"] >= 1
+    assert call("GET", "eventi/" + r[1]["archivio"], tok=coc)[1]["diario"]
+    assert call("GET", "eventi/..%2Fdata.json", tok=coc)[0] == 400 and call("GET", "eventi", tok=None)[0] == 401
+    assert call("POST", "evento/apri", {"nome": "Alluvione prova"}, coc)[0] == 200
+    assert call("POST", "evento/apri", {"nome": "Altra"}, coc)[0] == 400  # una sola alla volta
+    st = call("GET", "stato", tok=coc)[1]
+    assert st["evento"]["aperto"] and st["evento"]["nome"] == "Alluvione prova" and len(st["diario"]) == 1
     # segnalazioni dei cittadini: solo il COC le gestisce, e una segnalazione aperta è una destinazione come una postazione
     sg = {"tipo": "allagamento", "gravita": "rosso", "testo": "Cantina allagata", "indirizzo": "Via Brenta 1", "lat": 45.68, "lon": 11.92,
           "contatto": {"nome": "Anna Finta", "telefono": "340 000 0000"}}

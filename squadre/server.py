@@ -95,6 +95,7 @@ def load():
             p["icona"] = EMOJI_VECCHIE.get(p.get("icona"), p.get("icona") or "casa")
         for k in ("diario", "messaggi", "richieste", "presenze", "segnalazioni"):
             db.setdefault(k, [])
+        db.setdefault("evento", {"aperto": True, "nome": "", "inizio": None})  # dati esistenti: si considera l'emergenza già in corso
         for sq in db["squadre"]:
             sq.setdefault("stato", "disponibile")
             sq.setdefault("aggiornata", None)
@@ -106,7 +107,7 @@ def load():
             if sq.get("capo") and sq["capo"] not in sq["membri"]:
                 sq["membri"].insert(0, sq["capo"])
         return db
-    return {"coc": dict(COC_DEFAULT), "postazioni": [], "squadre": [], "sessioni": {},
+    return {"coc": dict(COC_DEFAULT), "postazioni": [], "squadre": [], "sessioni": {}, "evento": {"aperto": True, "nome": "", "inizio": None},
             "diario": [], "messaggi": [], "richieste": [], "presenze": [], "segnalazioni": []}
 
 
@@ -524,6 +525,8 @@ class Handler(SimpleHTTPRequestHandler):
                     return 401, {"errore": "Codice squadra non valido"}, False
                 if sq.get("archiviata"):
                     return 403, {"errore": "Squadra archiviata: chiedi alla sala operativa"}, False
+                if not db["evento"]["aperto"]:
+                    return 403, {"errore": "Nessuna emergenza in corso"}, False
                 sess = {"ruolo": "squadra", "squadra_id": sq["id"]}
             ERRORI.pop(ip, None)
             tok = secrets.token_urlsafe(24)
@@ -566,7 +569,7 @@ class Handler(SimpleHTTPRequestHandler):
                 segn = [g if mia["postazione_id"] == g["id"] else {**g, "contatto": {"nome": "", "telefono": ""}}
                         for g in db["segnalazioni"] if g["stato"] == "aperta"]
             return 200, {"ruolo": sess["ruolo"], "icone": ICONE, "coc": db["coc"] if coc else {k: v for k, v in db["coc"].items() if k != "fdo_contatti"}, "postazioni": db["postazioni"],
-                         "squadre": squadre, "altre": altre, "segnalazioni": segn, **extra}, False
+                         "squadre": squadre, "altre": altre, "segnalazioni": segn, "evento": db["evento"], **extra}, False
 
         if parts == ["logout"] and m == "POST":
             tok = (self.headers.get("Authorization") or "").removeprefix("Bearer ").strip()
@@ -639,15 +642,47 @@ class Handler(SimpleHTTPRequestHandler):
         if parts == ["diario"] and m == "GET":  # diario completo, per il report di fine evento
             return 200, db["diario"], False
 
+        arch = ROOT / "data" / "archivio"
+        if parts == ["evento", "apri"] and m == "POST":
+            nome = txt(self.body().get("nome"), 80)
+            if db["evento"]["aperto"]:
+                raise ValueError("c'è già un'emergenza aperta")
+            if not nome:
+                raise ValueError("scrivi il nome dell'emergenza")
+            db["evento"] = {"aperto": True, "nome": nome, "inizio": now()}
+            db["diario"] = []  # il diario riparte da zero: quello vecchio è nell'archivio
+            log(db, None, f"Emergenza aperta: {nome}", "coc")
+            return 200, db["evento"], True
+
+        if parts == ["eventi"] and m == "GET":  # emergenze passate, dalla più recente
+            out = []
+            for f in sorted(arch.glob("evento-*.json"), reverse=True):
+                try:
+                    d = json.loads(f.read_text(encoding="utf-8"))
+                except ValueError:
+                    continue
+                ev = d.get("evento") or {}
+                out.append({"file": f.name, "nome": ev.get("nome") or "", "inizio": ev.get("inizio"),
+                            "fine": ev.get("fine") or int(f.stat().st_mtime), "n": len(d.get("diario", []))})
+            return 200, out, False
+
+        if parts[:1] == ["eventi"] and len(parts) == 2 and m == "GET":  # log di un'emergenza passata (non esce altro dall'archivio)
+            if not re.fullmatch(r"evento-\d{8}-\d{6}\.json", parts[1]) or not (arch / parts[1]).exists():
+                raise ValueError("emergenza non trovata")
+            d = json.loads((arch / parts[1]).read_text(encoding="utf-8"))
+            return 200, {"evento": d.get("evento") or {}, "diario": d.get("diario", [])}, False
+
         if parts == ["evento", "concludi"] and m == "POST":
             if self.body().get("conferma") != "CONCLUDI":
                 raise ValueError("conferma mancante")
+            if not db["evento"]["aperto"]:
+                raise ValueError("nessuna emergenza aperta")
             # prima una copia completa in data/archivio, poi si azzerano diario e registri
-            arch = ROOT / "data" / "archivio"
             arch.mkdir(parents=True, exist_ok=True)
             nome = time.strftime("evento-%Y%m%d-%H%M%S.json")
-            (arch / nome).write_text(json.dumps({k: db[k] for k in ("diario", "messaggi", "richieste", "presenze", "squadre", "postazioni", "coc", "segnalazioni")},
-                                                ensure_ascii=False, indent=1), encoding="utf-8")
+            (arch / nome).write_text(json.dumps({**{k: db[k] for k in ("diario", "messaggi", "richieste", "presenze", "squadre", "postazioni", "coc", "segnalazioni")},
+                                                 "evento": {**db["evento"], "fine": now()}}, ensure_ascii=False, indent=1), encoding="utf-8")
+            db["evento"] = {"aperto": False, "nome": "", "inizio": None}
             for k in ("diario", "messaggi", "richieste", "presenze", "segnalazioni"):
                 db[k] = []
             # fine evento: tutte le squadre in archivio (fuori servizio, senza postazione) e postazioni eliminate; il COC e' fisso

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#8d021f">
 <!-- da cambiare a ogni pubblicazione: è il numero che fa comparire «Nuova versione» nelle pagine già aperte -->
-<meta name="versione" content="2026-12-18-1">
+<meta name="versione" content="2026-12-18-2">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>CastelSafe - Gestione emergenze</title>
@@ -1284,7 +1284,10 @@ function render() {
   renderMarkers();
   const y = $('content').scrollTop;
   let html;
-  if (state.ruolo === 'coc') {
+  if (state.ruolo === 'coc' && !state.evento.aperto) {  // emergenza chiusa: solo apertura e archivio delle passate
+    mostraMappa(false); $('tabs').hidden = true;
+    html = viewChiuso();
+  } else if (state.ruolo === 'coc') {
     const ns = segnAperte().length, rosse = segnAperte().some((g) => g.gravita === 'rosso');
     const t = [['segn', 'pericolo', `Emergenze${ns ? `<span class="nb${rosse ? ' r' : ''}" aria-label="${ns} aperte">${ns}</span>` : ''}`], ['basi', 'pin', `Postazioni (${postazioni().length})`], ['squadre', 'raccolta', `Squadre (${state.squadre.length})`], ['coc', 'phone', 'COC'], ['diario', 'doc', 'Diario']];
     $('tabs').hidden = false; $('tabs').className = 'tabs';
@@ -1667,6 +1670,22 @@ function presenzeBox(s) {
     }).join('')}</ul></div>`;
 }
 
+// ---------- emergenza chiusa e archivio delle passate ----------
+let passati = null;  // null = schermata iniziale; { lista, det } = emergenze del passato
+function viewChiuso() {
+  if (!passati) return `<div class="card"><div class="t"><b>Nessuna emergenza in corso</b><small>Aprendo il COC le squadre possono entrare col loro codice.</small></div>
+    <div class="acts">${btn.act('apri-ev', '', 'check', 'Apri COC, emergenza', 'big')}${btn.act('passati', '', 'doc', 'Emergenze del passato', 'light')}</div></div>`;
+  const dt = (t) => t ? new Date(t * 1000).toLocaleString('it-IT', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
+  const indietro = btn.act('passati-x', '', '', 'Indietro', 'light');
+  if (passati.det) {
+    const { nome, evento, diario } = passati.det;
+    return `<div class="diario-top">${indietro}</div><div class="card"><div class="t"><b>${esc(nome || 'Emergenza senza nome')}</b><small>${dt(evento.inizio)} → ${dt(evento.fine)}</small></div>
+      ${diario.map((x) => `<div class="voce${x.chi === 'coc' ? '' : ' dasq'}"><div class="vh"><b>${esc(x.squadra || 'COC')}</b><time>${dt(x.t)}</time></div>${esc(x.testo)}</div>`).join('') || '<p class="muted">Il diario è vuoto.</p>'}</div>`;
+  }
+  return `<div class="diario-top">${indietro}</div>` + (passati.lista.map((e) => `<div class="card quick"><div class="t"><b>${esc(e.nome || 'Emergenza senza nome')}</b><small>${dt(e.inizio)} → ${dt(e.fine)} · ${e.n} voci</small></div>${btn.act('passato', e.file, 'doc', 'Apri il log', 'light')}</div>`).join('')
+    || '<div class="card"><p class="muted" style="margin:0">Nessuna emergenza archiviata.</p></div>');
+}
+
 // ---------- diario degli eventi ----------
 function viewDiario() {
   const voci = state.diario.filter((d) => !diarioSq || d.sid === diarioSq).slice(-300).reverse();
@@ -1683,7 +1702,7 @@ function viewDiario() {
   }).join('');
   return `<div class="diario-top"><select data-diario aria-label="Mostra le voci di"><option value="">Tutte le squadre</option>${state.squadre.map((s) => `<option value="${s.id}" ${s.id === diarioSq ? 'selected' : ''}>${esc(s.nome)}</option>`).join('')}</select>${btn.act('report', '', 'stampa', 'Report PDF', '')}</div>
     <div class="card">${righe || '<p class="muted" style="margin:0">Ancora nessun evento. Qui compare in automatico ogni cambio di stato, postazione, dati, messaggi, richieste e presenze.</p>'}</div>
-    <div class="card fine-evento"><div class="t"><b>Fine dell'evento</b><small>Azzera diario, messaggi, richieste e presenze. Prima ne salva una copia; squadre e postazioni restano.</small></div>
+    <div class="card fine-evento"><div class="t"><b>Fine dell'evento${state.evento.nome ? ': ' + esc(state.evento.nome) : ''}</b><small>Azzera diario, messaggi, richieste e presenze. Prima ne salva una copia; squadre e postazioni restano.</small></div>
       ${btn.act('concludi', '', 'check', 'Concludi evento', 'danger')}</div>`;
 }
 
@@ -2223,8 +2242,12 @@ document.addEventListener('click', async (e) => {
     else if (act === 'concludi') {
       if (!confirm('CONCLUDERE L\'EVENTO?\n\nVerranno cancellati: diario, messaggi, richieste, presenze e posizioni GPS delle squadre.\nLe squadre vanno tutte in archivio (si possono ripristinare) e le postazioni vengono eliminate: restano i dati e la sede del COC.\n\nPrima conviene scaricare il "Report evento (PDF)". Una copia completa viene comunque salvata sul server (cartella data/archivio).')) return;
       const r = await api('POST', 'evento/concludi', { conferma: 'CONCLUDI' });
-      await reload(); toast('Evento concluso. Copia salvata: ' + r.archivio);
+      passati = null; await reload(); toast('Evento concluso. Copia salvata: ' + r.archivio);
     }
+    else if (act === 'apri-ev') { sheet = { apri: 1 }; sheetForm('apri', 'Apri COC, emergenza', 'Come si chiama l\'emergenza? Il nome resta nell\'archivio delle emergenze del passato.', '<label>Nome<input name="nome" required maxlength="80" placeholder="es. Allerta meteo 18 dicembre"></label>', 'Apri'); }
+    else if (act === 'passati') { passati = { lista: await api('GET', 'eventi'), det: null }; render(); }
+    else if (act === 'passato') { const e = passati.lista.find((x) => x.file === id); passati.det = { ...(await api('GET', 'eventi/' + id)), nome: e?.nome }; render(); }
+    else if (act === 'passati-x') { if (passati.det) passati.det = null; else passati = null; render(); }
     else if (act === 'scheda') schedaSquadra(s);
     else if (act === 'q-stato') openSheet('stato', id);
     else if (act === 'q-post') openSheet('postazione_id', id);
@@ -2297,6 +2320,10 @@ document.addEventListener('submit', async (e) => {
       else await api('POST', 'richieste', { tipo: sheet.rich, testo: d.testo });
       closeSheet(); await reload();
       return toast(kind === 'msg' ? 'Messaggio inviato' : 'Richiesta inviata al COC');
+    }
+    if (kind === 'apri') {
+      await api('POST', 'evento/apri', { nome: d.nome });
+      closeSheet(); passati = null; await reload(); return toast('Emergenza aperta');
     }
     if (kind === 'turno') {
       const u = (v) => v ? Math.floor(new Date(v).getTime() / 1000) : null;
