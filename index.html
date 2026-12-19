@@ -65,6 +65,9 @@
     // browser sul dispositivo dell'utente, altrimenti non c'è modo di sapere
     // cosa si rompe durante l'avvio (es. riapertura app offline). Visibile
     // poi nel pannello diagnostico (pressione prolungata sul refresh).
+    // Safari < 16 (es. iPad Air 2, fermo a iOS 15): mancano AbortSignal.timeout/any
+    if (window.AbortController && !AbortSignal.timeout) AbortSignal.timeout = function (ms) { var c = new AbortController(); setTimeout(function () { c.abort(); }, ms); return c.signal; };
+    if (window.AbortController && !AbortSignal.any) AbortSignal.any = function (l) { var c = new AbortController(); l.forEach(function (s) { if (s.aborted) c.abort(); else s.addEventListener('abort', function () { c.abort(); }); }); return c.signal; };
     window.__lastJsErrors = [];
     function __recordJsError(msg) {
       window.__lastJsErrors.push({ ts: Date.now(), msg: String(msg).slice(0, 300) });
