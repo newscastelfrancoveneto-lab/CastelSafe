@@ -69,6 +69,18 @@
     if (window.AbortController && !AbortSignal.timeout) AbortSignal.timeout = function (ms) { var c = new AbortController(); setTimeout(function () { c.abort(); }, ms); return c.signal; };
     if (window.AbortController && !AbortSignal.any) AbortSignal.any = function (l) { var c = new AbortController(); l.forEach(function (s) { if (s.aborted) c.abort(); else s.addEventListener('abort', function () { c.abort(); }); }); return c.signal; };
     window.__lastJsErrors = [];
+    // Barra rossa in pagina con il motivo di un errore (utile dove non c'e' la console, es. iPad)
+    window.mostraErrore = function (titolo, err) {
+      var d = err && err.errors ? err.errors.map(function (e) { return e && (e.name + ': ' + e.message); }).slice(0, 3).join(' | ') : (err && (err.name + ': ' + err.message)) || String(err || '');
+      var b = document.getElementById('err-bar');
+      if (!b) {
+        b = document.createElement('div'); b.id = 'err-bar';
+        b.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;z-index:2147483647;background:#b91c1c;color:#fff;font:13px/1.35 sans-serif;padding:10px 34px 10px 12px;border-radius:10px;word-break:break-word';
+        b.onclick = function () { b.remove(); };
+        document.body.appendChild(b);
+      }
+      b.textContent = titolo + ' — ' + d.slice(0, 300) + ' (tocca per chiudere)';
+    };
     function __recordJsError(msg) {
       window.__lastJsErrors.push({ ts: Date.now(), msg: String(msg).slice(0, 300) });
       if (window.__lastJsErrors.length > 5) window.__lastJsErrors.shift();
@@ -4472,7 +4484,7 @@ async function loadOSMData(forceRefresh = false) {
           renderCPAGeoJSON(cpaFeatures);
           reportOsmCache('cpa', { used: false, ready: saved });
         } catch (err) {
-          console.error('Errore caricamento dati OSM (aree PC):', err);
+          console.error('Errore caricamento dati OSM (aree PC):', err); mostraErrore('Dati OSM non caricati', err);
           const stale = await osmCacheGetStale('cpa');
           if (stale) { renderCPAGeoJSON(stale); reportOsmCache('cpa', { used: true, ready: true }); }
         }
@@ -4488,7 +4500,7 @@ async function loadOSMData(forceRefresh = false) {
           renderWaterwayGeoJSON(waterwayFeatures);
           reportOsmCache('waterway', { used: false, ready: saved });
         } catch (err) {
-          console.error('Errore caricamento dati OSM (fiumi):', err);
+          console.error('Errore caricamento dati OSM (fiumi):', err); mostraErrore('Dati OSM non caricati', err);
           const stale = await osmCacheGetStale('waterways5');
           if (stale) { renderWaterwayGeoJSON(stale); reportOsmCache('waterway', { used: true, ready: true }); }
         }
@@ -8382,7 +8394,7 @@ async function checkForAppUpdate() {
   } catch (err) {
     console.warn('Controllo aggiornamenti manuale fallito:', err);
     statusEl.className = 'err';
-    statusEl.textContent = 'Controllo non riuscito: verifica la connessione e riprova.';
+    statusEl.textContent = 'Controllo non riuscito: verifica la connessione e riprova. (' + (err && err.name) + ': ' + (err && err.message) + ')';
   } finally {
     btn.disabled = false;
     btn.innerHTML = originalHtml;
