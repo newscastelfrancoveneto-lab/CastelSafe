@@ -4323,10 +4323,23 @@ function reportOsmCache(groupKey, patch) {
 let allertaDiagState = null; // 'loading' | 'success' | 'failed'
 let allertaCacheState = {};
 
+// Se allerta e chiusure falliscono insieme, di solito è la rete del telefono
+// (VPN, DNS privato o blocco dei domini) e non il server: lo diciamo.
+function osmDiagServerHintText() {
+  return allertaDiagState === 'failed' && closuresDiagState === 'failed'
+    ? 'Il server non risponde. Se usi una VPN, un DNS privato o un blocco dei contenuti, prova a disattivarlo e premi «Aggiorna ora».'
+    : '';
+}
+function updateOsmDiagServerHint() {
+  const el = osmDiagPanelEl?.querySelector('.osm-diag-server-hint');
+  if (el) el.textContent = osmDiagServerHintText();
+}
+
 function reportAllertaDiagStatus(state) {
   allertaDiagState = state;
   const cell = osmDiagPanelEl?.querySelector('.osm-diag-allerta-status');
   if (cell) cell.innerHTML = osmDiagIconHtml(state);
+  updateOsmDiagServerHint();
 }
 
 function reportAllertaCache(patch) {
@@ -4343,6 +4356,7 @@ function reportClosuresDiagStatus(state) {
   closuresDiagState = state;
   const cell = osmDiagPanelEl?.querySelector('.osm-diag-closures-status');
   if (cell) cell.innerHTML = osmDiagIconHtml(state);
+  updateOsmDiagServerHint();
 }
 
 function reportClosuresCache(patch) {
@@ -4437,6 +4451,7 @@ async function openOsmDiagPanel() {
         </tbody>
       </table>
     </div>
+    <div class="osm-diag-cache-debug osm-diag-js-errors osm-diag-server-hint">${osmDiagServerHintText()}</div>
     <button type="button" class="osm-diag-run-btn">Aggiorna ora</button>
   `;
   document.body.appendChild(panel);
