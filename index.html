@@ -1384,6 +1384,14 @@
       border-radius: 0 0 24px 24px;
     }
     #allerta-bar.visible { display: flex; align-items: center; gap: 12px; }
+    /* Al posto della barra allerte quando il bollettino non si carica e non c'è cache. */
+    #server-bar {
+      display: none; position: relative; z-index: 10; order: 0; flex-shrink: 0;
+      padding: 10px 16px; cursor: pointer; background: #b45309; color: #fff;
+      font-size: 0.85rem; line-height: 1.35; text-align: center;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15); border-radius: 0 0 24px 24px;
+    }
+    #server-bar.visible { display: block; }
     /* Sempre su una riga: con 7 tipi di allerta (neve e ghiaccio compresi) la
        barra andava a capo sugli smartphone. I bollini si distribuiscono nello
        spazio e, sugli schermi stretti, rimpiccioliscono invece di andare a capo. */
@@ -2105,6 +2113,10 @@
       <span class="allerta-open-label">Dettagli</span>
       <svg class="allerta-open-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
     </span>
+  </div>
+
+  <div id="server-bar" onclick="loadAllerta()">
+    Allerte non disponibili: server non raggiungibile. Se usi una VPN o un blocco dei contenuti, disattivalo. Tocca per riprovare.
   </div>
 
   <div id="allerta-modal" class="modal-overlay" style="align-items: flex-end;" onclick="if(event.target===this){window._resetLightboxTransform && window._resetLightboxTransform(); this.classList.remove('open')}">
@@ -3247,7 +3259,9 @@ document.addEventListener('keydown', (e) => {
 function updatePanelTop() {
   const bar   = document.getElementById('allerta-bar');
   const panel = document.getElementById('panel');
-  const barH  = bar.classList.contains('visible') ? bar.offsetHeight : 0;
+  const srv   = document.getElementById('server-bar');
+  const barH  = bar.classList.contains('visible') ? bar.offsetHeight
+              : srv.classList.contains('visible') ? srv.offsetHeight : 0;
   panel.style.top = barH + 'px';
 }
 
@@ -8496,6 +8510,7 @@ function renderAllerta(d) {
     bar.classList.add("visible");
     bar.style.background = barColor;
   }
+  document.getElementById('server-bar')?.classList.remove('visible');
 
   [
     ["idr", barVals.idra],
@@ -8617,7 +8632,11 @@ async function loadAllerta(data = null) {
   try {
     const d = data || await fetchAllertaWithCache();
     renderAllerta(d);
-  } catch(e) { console.log('Allerta non disponibile', e.message); }
+  } catch(e) {
+    console.log('Allerta non disponibile', e.message);
+    document.getElementById('server-bar')?.classList.add('visible');
+    updatePanelTop();
+  }
 }
 
 
