@@ -46,8 +46,7 @@
     if (!apk) throw new Error('no apk');
     btn.href = apk.browser_download_url;
     btn.textContent = 'Scarica l\'app per Android ' + (rel.tag_name || '');
-    msg.textContent = /android/i.test(navigator.userAgent) ? 'Il download parte da solo. Se non parte, tocca il pulsante.' : 'Questo pulsante è solo per telefoni Android.';
-    if (/android/i.test(navigator.userAgent)) location.href = apk.browser_download_url; // su iPhone/PC niente download automatico
+    msg.textContent = 'Tocca il pulsante per scaricare l\'ultima versione. Il pulsante è solo per telefoni Android.';
   } catch (e) {
     // shortcut: se l'API GitHub non risponde (limite richieste) si apre la pagina della release, un tocco in più.
     msg.textContent = 'Si aprirà la pagina GitHub: scarica il file .apk da lì.';
