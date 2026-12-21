@@ -24,12 +24,15 @@
 <body>
 <main>
   <img src="icon-192.png" alt="CastelSafe">
-  <h1>CastelSafe per Android</h1>
+  <h1>CastelSafe</h1>
   <p>Allerte, sensori dei fiumi e strade chiuse di Castelfranco Veneto. Gratis e senza pubblicità.</p>
-  <a class="btn" id="dl" href="https://github.com/newscastelfrancoveneto-lab/CastelSafe-APK/releases/latest">Scarica l'app</a>
+  <p><b>🤖 Android</b></p>
+  <a class="btn" id="dl" href="https://github.com/newscastelfrancoveneto-lab/CastelSafe-APK/releases/latest">Scarica l'app per Android</a>
   <small id="msg">Controllo l'ultima versione…</small>
-  <small style="margin-top:18px">Dopo il download apri il file. Se Android lo chiede, consenti l'installazione da questa fonte.<br>
-  Su iPhone o computer usa la <a class="alt" href="./">versione web</a>.</small>
+  <small style="margin-top:10px">Dopo il download apri il file. Se Android lo chiede, consenti l'installazione da questa fonte.</small>
+  <p style="margin-top:34px"><b>🍎 iPhone e iPad</b></p>
+  <a class="btn" style="margin-top:12px" href="./">Apri la web app</a>
+  <small>Non serve scaricare nulla: si usa dal browser e si può aggiungere alla schermata Home. Va bene anche dal computer.</small>
 </main>
 <script>
 // Sempre l'ultima release: nessun link da aggiornare quando esce una nuova versione.
@@ -42,9 +45,9 @@
     const apk = (rel.assets || []).find(a => /\.apk$/i.test(a.name));
     if (!apk) throw new Error('no apk');
     btn.href = apk.browser_download_url;
-    btn.textContent = 'Scarica l\'app ' + (rel.tag_name || '');
-    msg.textContent = 'Il download parte da solo. Se non parte, tocca il pulsante.';
-    location.href = apk.browser_download_url;
+    btn.textContent = 'Scarica l\'app per Android ' + (rel.tag_name || '');
+    msg.textContent = /android/i.test(navigator.userAgent) ? 'Il download parte da solo. Se non parte, tocca il pulsante.' : 'Questo pulsante è solo per telefoni Android.';
+    if (/android/i.test(navigator.userAgent)) location.href = apk.browser_download_url; // su iPhone/PC niente download automatico
   } catch (e) {
     // shortcut: se l'API GitHub non risponde (limite richieste) si apre la pagina della release, un tocco in più.
     msg.textContent = 'Si aprirà la pagina GitHub: scarica il file .apk da lì.';
