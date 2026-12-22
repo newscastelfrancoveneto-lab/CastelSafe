@@ -2404,6 +2404,7 @@
     <p>
       Tocca un fiume, un canale o un fosso sulla mappa: il tratto a <strong>monte</strong> (da dove arriva l'acqua)
       si colora di verde e quello a <strong>valle</strong> (dove va) di rosa, con confluenze e aree d'acqua attraversate.
+      Avenale e Muson ci sono dalle sorgenti, con affluenti e canali collegati.
       Un tocco sulla mappa, o la × nella barra in basso, lo toglie. Il percorso segue il disegno di OpenStreetMap,
       quindi è indicativo.
     </p>
@@ -4126,7 +4127,7 @@ function incrocioSegmenti(p, q, r, s) {
 // Tratti a monte e a valle della linea i. In OSM una via d'acqua è disegnata nel verso della corrente.
 // Risultato: Map linea -> indice del punto di confluenza; a valle conta la linea da lì in poi, a monte fino a lì.
 // aree: anelli natural=water; chi vi finisce dentro (o sul bordo) prosegue in chi ne esce.
-// shortcut: solo la rete scaricata (comune e dintorni) e verso come in OSM; vie disegnate al contrario sbagliano.
+// shortcut: solo la rete scaricata (comune, più il bacino a monte di Avenale e Muson) e verso come in OSM; vie disegnate al contrario sbagliano.
 function flussoAcqua(linee, i, aree = []) {
   const k = p => p[0] + ',' + p[1], punti = new Map(); // punto -> [[linea, indice], ...]
   linee.forEach((c, j) => c.forEach((p, q) => { const s = k(p); if (!punti.has(s)) punti.set(s, []); punti.get(s).push([j, q]); }));
@@ -4256,6 +4257,15 @@ function buildFeatureCollectionFromWays(elements, featureType) {
   return { type: 'FeatureCollection', features };
 }
 
+// Avenale e Muson a monte del comune, con affluenti e canali collegati: file statico (tools/bacino.js), perché
+// chiedere tutta l'area a Overpass a ogni scadenza sarebbe troppo lento. Vince il dato fresco del comune.
+// shortcut: foto di OSM alla data del file, rigenerarlo se OSM cambia (un nodo spostato al confine spezza il percorso).
+const scaricaBacino = () => fetch('bacino.json').then(r => r.ok ? r.json() : null).then(d => d?.elements || []).catch(() => []);
+function unisciElementi(base, altri) {
+  const gia = new Set(base.map(e => e.type + e.id));
+  return base.concat(altri.filter(e => !gia.has(e.type + e.id)));
+}
+
 async function fetchOverpassWithFallback(primaryQueryBuilder, groupKey) {
   try {
     return await overpassFetch(primaryQueryBuilder(false), groupKey);
@@ -4383,7 +4393,7 @@ function reportClosuresCache(patch) {
 // dato di cache "pronto" anche se in questa sessione non è ancora stato
 // toccato (es. cache salvata l'ultima volta che l'app era aperta).
 async function refreshCacheReadyState() {
-  const [w, c] = await Promise.all([osmCacheGetStale('waterways5'), osmCacheGetStale('cpa')]);
+  const [w, c] = await Promise.all([osmCacheGetStale('waterways6'), osmCacheGetStale('cpa')]);
   if (w && !osmCacheState.waterway?.ready) osmCacheState.waterway = { ...osmCacheState.waterway, ready: true };
   if (c && !osmCacheState.cpa?.ready) osmCacheState.cpa = { ...osmCacheState.cpa, ready: true };
   if (readAllertaCache() && !allertaCacheState.ready) allertaCacheState = { ...allertaCacheState, ready: true };
@@ -4493,7 +4503,7 @@ async function loadOSMData(forceRefresh = false) {
     // (percorso più comune di tutti, visto il TTL di 7gg) il pannello
     // mostrava sempre "R" a prescindere da quanto la rete fosse disponibile,
     // perché la rete non veniva proprio interpellata.
-    const cachedW = forceRefresh ? null : await osmCacheGet('waterways5');
+    const cachedW = forceRefresh ? null : await osmCacheGet('waterways6');
     const cachedC = forceRefresh ? null : await osmCacheGet('cpa');
     if (cachedW) { renderWaterwayGeoJSON(cachedW); reportOsmCache('waterway', { used: true, ready: true }); }
     if (cachedC) { renderCPAGeoJSON(cachedC); reportOsmCache('cpa', { used: true, ready: true }); }
@@ -4522,16 +4532,20 @@ async function loadOSMData(forceRefresh = false) {
 
     if (!cachedW) {
       jobs.push((async () => {
+        const bacinoP = scaricaBacino();
         try {
           const waterwayData = await fetchOverpassWithFallback(buildOverpassWaterwayQuery, 'waterway');
-          const waterwayFeatures = buildFeatureCollectionFromWays(waterwayData.elements || [], 'waterway');
-          const saved = await osmCacheSet('waterways5', waterwayFeatures);
+          const bacino = await bacinoP;
+          const waterwayFeatures = buildFeatureCollectionFromWays(unisciElementi(waterwayData.elements || [], bacino), 'waterway');
+          // senza bacino non si salva: resterebbe fuori per tutta la durata della cache
+          const saved = bacino.length > 0 && await osmCacheSet('waterways6', waterwayFeatures);
           renderWaterwayGeoJSON(waterwayFeatures);
           reportOsmCache('waterway', { used: false, ready: saved });
         } catch (err) {
           console.error('Errore caricamento dati OSM (fiumi):', err); mostraErrore('Dati OSM non caricati', err);
-          const stale = await osmCacheGetStale('waterways5');
+          const stale = await osmCacheGetStale('waterways6') || await osmCacheGetStale('waterways5'); // waterways5: solo comune, prima del bacino
           if (stale) { renderWaterwayGeoJSON(stale); reportOsmCache('waterway', { used: true, ready: true }); }
+          else renderWaterwayGeoJSON(buildFeatureCollectionFromWays(await bacinoP, 'waterway')); // almeno Avenale e Muson
         }
       })());
     }
@@ -4633,6 +4647,7 @@ async function triggerOSMRefresh({ forceRefresh = false, animate = false } = {})
     await osmCacheClear('waterways3');
     await osmCacheClear('waterways4');
     await osmCacheClear('waterways5');
+    await osmCacheClear('waterways6');
     await osmCacheClear('cpa');
   }
 
