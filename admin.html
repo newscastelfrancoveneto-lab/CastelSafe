@@ -840,13 +840,13 @@ function renderDiagRaspi(res){
   } else {
     const stale = st.eta_secondi > 60;
     const v = st.voltage;
-    const vBadge = v < 3.0 ? '<span class="diag-badge err">Molto scarica</span>' : v < 3.5 ? '<span class="diag-badge warn">Bassa</span>' : '<span class="diag-badge ok">OK</span>';
+    const vBadge = v == null ? '<span class="diag-badge err">Non leggibile</span>' : v < 3.0 ? '<span class="diag-badge err">Molto scarica</span>' : v < 3.5 ? '<span class="diag-badge warn">Bassa</span>' : '<span class="diag-badge ok">OK</span>';
     const acBadge = st.ac_lost ? '<span class="diag-badge err">Assente · a batteria</span>' : '<span class="diag-badge ok">Rete elettrica OK</span>';
     const net = st.internet === false ? '<span class="diag-badge err">Assente</span>' : st.internet ? '<span class="diag-badge ok">OK</span>' : '<span class="diag-badge past">n/d</span>';
     const thr = sys.throttled == null ? '' : (sys.throttled === '0x0' ? '<span class="diag-badge ok">Nessuna</span>' : `<span class="diag-badge warn">${diagEsc(sys.throttled)}</span>`);
     kv = `${stale ? `<div class="diag-msg">Il monitor non aggiorna da ${Math.round(st.eta_secondi / 60)} min.</div>` : ''}<dl class="diag-kv">
       <dt>Alimentazione</dt><dd>${acBadge}${st.ac_lost && st.est_minutes ? ` <span class="diag-sub">residuo stimato ${Math.round(st.est_minutes)} min</span>` : ''}</dd>
-      <dt>Batteria</dt><dd>${vBadge} <strong>${v.toFixed(2)} V</strong> <span class="diag-sub">(carica stimata dalla tensione: ${Math.min(st.percent, 100).toFixed(0)}%${st.charging ? ', in carica: valore per eccesso' : ''})</span></dd>
+      <dt>Batteria</dt><dd>${vBadge} ${v == null ? '<span class="diag-sub">la scheda X728 non risponde: spegnimento automatico non attivo</span>' : `<strong>${v.toFixed(2)} V</strong> <span class="diag-sub">(carica stimata dalla tensione: ${Math.min(st.percent, 100).toFixed(0)}%${st.charging ? ', in carica: valore per eccesso' : ''})</span>`}</dd>
       <dt>Internet</dt><dd>${net}</dd>
       <dt>Collegamento</dt><dd>${raspiIface(st.iface)}</dd>
       ${raspiUplink(st.uplink)}
@@ -860,7 +860,7 @@ function renderDiagRaspi(res){
     + `<div class="rp-wrap" id="rpWrap"><div class="rp-range">${ranges.map(([h, l]) => `<button type="button" data-ore="${h}" class="${h === raspiOre ? 'active' : ''}">${l}</button>`).join('')}<button type="button" class="rp-full-btn" id="rpFullBtn" aria-label="Grafico a schermo intero">${RP_ICO_FULL}<span id="rpFullLbl">Schermo intero</span></button></div>`
     + `<div class="rp-rotate">Ruota il telefono in orizzontale per vedere meglio il grafico.</div>`
     + `<div class="rp-chart" id="rpChart"></div>`
-    + `<div class="rp-legend"><span><i style="background:#2563eb"></i>Tensione batteria</span><span><i style="background:#fde2e2"></i>Senza corrente di rete</span><span><i style="background:#e5e7eb"></i>Pi spento / nessun dato</span><span><i style="background:#0ea5e9"></i>Cudy su SIM</span></div></div>`;
+    + `<div class="rp-legend"><span><i style="background:#2563eb"></i>Tensione batteria</span><span><i style="background:#fde2e2"></i>Senza corrente di rete</span><span><i style="background:#e5e7eb"></i>Nessun dato (Pi spento o batteria non leggibile)</span><span><i style="background:#0ea5e9"></i>Cudy su SIM</span></div></div>`;
   raspiFull = false;
   document.body.classList.remove('rp-lock');
   document.getElementById('rpFullBtn').addEventListener('click', toggleRaspiFull);
