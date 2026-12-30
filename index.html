@@ -23,6 +23,19 @@
        fare pinch-to-zoom, che qui era completamente bloccato. -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
+  <script>
+    // iPhone: stessa grafica dell'app (iphone.js). ?iphone la mostra anche sul computer, finché la scheda resta aperta.
+    (function () {
+      var h = document.documentElement, si = /iPhone|iPod/.test(navigator.userAgent), s;
+      try { if (/[?&]iphone\b/.test(location.search)) sessionStorage.setItem('iphone', '1'); si = si || sessionStorage.getItem('iphone'); } catch (e) {}
+      if (!si) return;
+      h.classList.add('iphone');
+      s = document.createElement('script'); s.src = 'iphone.js'; s.onerror = function () { h.classList.remove('iphone'); }; document.head.appendChild(s);
+    })();
+  </script>
+  <script src="indietro.js"></script>
+  <style>.iphone:not(.pronto) #app { visibility: hidden; }</style>
+
 
   <script>
     // Mostra sempre un feedback visivo di caricamento: senza questo, se una
@@ -1330,9 +1343,15 @@
       display: flex; align-items: center; justify-content: center;
       transition: all 0.2s; outline: none;
     }
+    body.contatti-sopra .top-left-tools { z-index: 10002 !important; } body.contatti-sopra .top-left-tools > .fab-btn { visibility: hidden; }
     .fab-btn:hover { background: #f8fafc; color: var(--primary-light); }
     .fab-btn.primary { background: #0e8a8a; color: #fff; }
     .fab-btn.primary:hover { background: #096b6b; }
+
+    #btn-account { position: relative; color: #64748b; text-decoration: none; }
+    #btn-account.dentro { color: var(--primary); }
+    #btn-account.nuovi::after { content: ''; position: absolute; top: 1px; right: 1px; width: 12px; height: 12px; border-radius: 50%; background: #dc2626; border: 2px solid #fff; }
+    .segnalazione-pin { display: flex; align-items: center; justify-content: center; border-radius: 50%; background: #d97706; color: #fff; border: 2px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,.35); }
 
     /* ── Guida iniziale (wizard): schermo intero, testo grande, una volta sola ── */
     #wz { position: fixed; inset: 0; z-index: 100000; background: #fff; display: flex; flex-direction: column; font-size: 1.1rem; line-height: 1.5; color: #1e293b; }
@@ -1351,6 +1370,37 @@
     #wz .wz-btn.pri { background: var(--primary); color: #fff; }
     #wz .wz-btn.big { width: 100%; margin: 6px 0 16px; }
     #wz .wz-foot .wz-btn { flex: 1; }
+    #wz h2:focus { outline: none !important; } body:has(#wz) #err-bar { display: none !important; } /* l'errore resta e si rivede chiusa la guida */
+    /* su iPhone: come l'introduzione dell'app Android */
+    #wz.app { background: var(--bg, #f4f2f3); color: var(--ink2, #1f1a1b); font-size: 1rem; }
+    #wz.app .wz-top { min-height: 58px; box-sizing: border-box; padding-bottom: 0; justify-content: flex-end; }
+    #wz.app .wz-top .wz-btn { border: 0; background: none; min-height: 44px; padding: 6px 10px; font-weight: 600; }
+    #wz.app .wz-body { padding-top: 6px; }
+    #wz.app .wz-ico { width: 96px; height: 96px; margin: 4px auto 20px; align-items: center; border-radius: 50%; background: #f2dfe2; } #wz.app .wz-ico svg { width: 48px; height: 48px; }
+    #wz.app h2, #wz.app .wz-testo { text-align: center; } #wz.app h2 { margin-bottom: 10px; }
+    #wz.app ul { list-style: none; margin: 0 0 14px; padding: 0; } #wz.app li { position: relative; margin-bottom: 10px; padding-left: 20px; } #wz.app li::before { content: '•'; position: absolute; left: 2px; color: var(--primary); font-weight: 700; }
+    #wz.app .wz-passo { max-width: 560px; width: calc(100% - 36px); margin: 10px auto 0; text-align: center; font-size: .8rem; color: #5e5557; } #wz.app .wz-bar { margin: 0 0 4px; }
+    #wz.app .wz-foot .wz-btn { border-radius: 999px; min-height: 48px; padding: 8px 16px; border-width: 1px; }
+    #wz .np-card { margin-bottom: 10px; } #wz .np-card + .np-card { margin-top: 0; } #wz .np-voce { padding: 12px 14px; } #wz .np-voce .np-level:first-child { margin-top: 0; }
+    #wz .np-legend { gap: 14px; } #wz .np-legend-row { align-items: flex-start; font-size: .92rem; color: inherit; } #wz .np-legend .np-pill { min-width: 64px; flex: none; }
+    #wz .wz-stella { border: 0; background: none; min-width: 44px; min-height: 44px; font-size: 1.5rem; line-height: 1; color: var(--primary); cursor: pointer; }
+    #wz .wz-conto { max-width: 560px; width: calc(100% - 36px); margin: 10px auto 0; } #wz .wz-conto .wz-btn { margin: 0; }
+    /* installazione su iPhone: una pagina sola, con la freccia verso il pulsante vero di Safari */
+    #wz.inst .wz-top { padding-top: max(6px, env(safe-area-inset-top)); padding-bottom: 0; } #wz.inst .wz-top .wz-btn { border: 0; font-size: .9rem; }
+    #wz.inst .wz-body { padding: 4px 20px 6px; } #wz.inst h2 { font-size: 1.35rem; margin-bottom: 10px; } #wz.inst .wz-note { font-size: .92em; }
+    @media (max-height: 720px) { #wz.inst { font-size: 1rem; line-height: 1.4; } #wz.inst h2 { font-size: 1.2rem; } #wz.inst .wz-passi li { margin-bottom: 10px; } #wz.inst .wz-dove { padding: 8px 12px; margin-bottom: 12px; } #wz.inst .wz-freccia svg { width: 34px; height: 34px; } }
+    #wz .wz-dove { background: #fff4d6; border: 1px solid #e8c874; border-radius: 14px; padding: 12px 14px; margin: 0 0 18px; font-weight: 600; }
+    #wz .wz-passi { list-style: none; padding: 0; counter-reset: p; } #wz .wz-passi li { counter-increment: p; position: relative; padding: 0 0 0 44px; margin-bottom: 16px; min-height: 32px; }
+    #wz .wz-passi li::before { content: counter(p); position: absolute; left: 0; top: -2px; width: 30px; height: 30px; border-radius: 50%; background: var(--primary); color: #fff; font-weight: 800; display: grid; place-items: center; }
+    #wz .wz-passi svg { width: 1.35em; height: 1.35em; vertical-align: -.3em; }
+    #wz .wz-freccia { flex: none; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 12px max(6px, env(safe-area-inset-bottom)); color: var(--primary); font-weight: 800; text-align: center; line-height: 1.25; }
+    #wz .wz-freccia svg { width: 46px; height: 46px; animation: wz-su-giu 1s ease-in-out infinite alternate; }
+    #wz .wz-freccia.destra { align-items: flex-end; text-align: right; } #wz .wz-freccia.alto { padding: max(6px, env(safe-area-inset-top)) 60px 0; } #wz .wz-freccia.alto svg { transform: rotate(180deg); animation: none; }
+    #wz .wz-freccia.colpo { background: var(--primary); color: #fff; }
+    @keyframes wz-su-giu { from { transform: translateY(-6px); } to { transform: translateY(4px); } }
+    @media (prefers-reduced-motion: reduce) { #wz .wz-freccia svg { animation: none; } }
+    #wz .wz-gira { display: none; }
+    @media (orientation: landscape) and (max-height: 500px) { #wz .wz-gira { display: block; } #wz .wz-freccia:not(.alto) { display: none; } }
     /* ── Richiamo attenzione campanella notifiche non attive ── */
     .fab-btn.bell-attention {
       color: #dc2626;
@@ -2294,10 +2344,7 @@
   var apri = document.getElementById('guida-contatti-btn');
   if (apri) apri.addEventListener('click', function (e) {
     e.stopPropagation(); // senza, il click fuori dal menu lo richiuderebbe subito
-    ['allerta-help-modal', 'allerta-modal'].forEach(function (id) {
-      var m = document.getElementById(id);
-      if (m) m.classList.remove('open');
-    });
+    document.body.classList.add('contatti-sopra'); // davanti alla guida: chiusi i contatti, si torna lì
     if (typeof toggleContactsMenu === 'function') toggleContactsMenu(true);
   });
 
@@ -2369,7 +2416,7 @@
     </p>
 
     <h3>Come usare l'app</h3>
-    <p>
+    <p id="info-uso">
       Dalla mappa puoi visualizzare le aree di protezione civile, i corsi d'acqua, gli avvisi di chiusura o pericolo,
       la sede della Protezione Civile e i sensori ARPAV (tocca un marker per aprire i dati). In alto a sinistra trovi
       i contatti di emergenza; in basso a sinistra notifiche, condivisione dell'app e informazioni; in alto a destra
@@ -2463,15 +2510,22 @@
       consultabile e svuotabile in qualsiasi momento. Da <strong>Personalizza</strong> scegli, per ogni tipo di avviso
       (allerta, sensori, avvisi, temporali, comunicazioni) e per ogni livello, se riceverlo, in silenzio, con suono
       o come allarme, e imposti le ore di quiete.
-      <button type="button" class="btn-notif-prefs" style="margin:10px 0 0" onclick="document.getElementById('info-modal')?.classList.remove('open'); avviaWizard(true)">Rivedi la guida iniziale</button>
+      <button type="button" class="btn-notif-prefs" style="margin:10px 0 0" onclick="avviaWizard(true)">Rivedi la guida iniziale</button>
     </p>
 
     <h3>Gestione emergenze (COC e squadre)</h3>
     <p>
-      Area riservata alla sala operativa del COC e ai volontari delle squadre, con accesso da password o codice.
+      Area riservata alla sala operativa del COC e ai volontari delle squadre, che si apre dal pulsante Account: il COC con il proprio account, le squadre con QR o codice.
       Il COC apre l'emergenza dandole un nome, registra le segnalazioni, gestisce postazioni e squadre e segue tutto nel diario;
       a fine evento la chiude e il suo log resta consultabile tra le emergenze del passato. Le squadre vedono solo le proprie
       indicazioni e aggiornano stato e posizione.
+    </p>
+
+    <h3>Account e segnalazioni</h3>
+    <p>
+      Con un account puoi <strong>segnalare</strong> strade allagate, alberi caduti e ostacoli, anche con una foto. Chi gestisce le segnalazioni
+      le controlla: solo quelle confermate compaiono sulla mappa, senza il tuo nome. Non servono a chiedere soccorso: se qualcuno è in pericolo chiama il 112.
+      <a href="account.html">Apri Account</a>
     </p>
 
     <h3>Strumenti rapidi</h3>
@@ -2501,7 +2555,8 @@
 
     <h3>Privacy e statistiche</h3>
     <p>
-      L'app non usa cookie, non richiede registrazione e non salva il tuo indirizzo IP.
+      L'app non usa cookie e non salva il tuo indirizzo IP. La registrazione serve solo per inviare segnalazioni
+      o usare le funzioni riservate: i dati conservati sono descritti nella <a href="account.html">pagina Account</a>.
       Per contare quante persone la usano, il browser conserva un codice casuale generato
       sul tuo dispositivo, che non contiene dati personali: il server lo trasforma con una
       chiave che cambia ogni giorno, così si contano solo gli utenti unici della giornata
@@ -2518,8 +2573,7 @@
 
     <h3>Area operatori</h3>
     <p>
-      La pagina di gestione avvisi è riservata agli operatori autorizzati.
-      <a href="./admin.html">Apri pagina admin</a>
+      Chiusure, messaggi e gestione delle segnalazioni si aprono dalla <a href="account.html">pagina Account</a>, con le funzioni attivate dall'amministratore.
     </p>
 
     <div class="update-check-box">
@@ -2605,9 +2659,14 @@
             <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.86 19.86 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.86 19.86 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.9.33 1.78.62 2.62a2 2 0 0 1-.45 2.11L8 9.91a16 16 0 0 0 6.09 6.09l1.46-1.28a2 2 0 0 1 2.11-.45c.84.29 1.72.5 2.62.62A2 2 0 0 1 22 16.92z"></path>
         </svg>
     </button>
-    <a href="squadre/static/" class="fab-btn" title="Gestione emergenze (COC e squadre)" aria-label="Apri la gestione emergenze" style="text-decoration:none;color:var(--primary)">
+    <a href="account.html" id="btn-account" class="fab-btn" title="Account" aria-label="Account">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>
+            <circle cx="12" cy="7" r="4"/><path d="M20 21a8 8 0 0 0-16 0"/>
+        </svg>
+    </a>
+    <a href="account.html#segnala" class="fab-btn" title="Segnala strade allagate, alberi caduti, ostacoli" aria-label="Segnala strade allagate, alberi caduti, ostacoli" style="text-decoration:none">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/>
         </svg>
     </a>
 
@@ -3685,6 +3744,7 @@ const flussoBarra = L.DomUtil.create('div', 'flusso-barra', map.getContainer());
 L.DomEvent.disableClickPropagation(flussoBarra);
 function nascondiFlusso() { flussoLayerGroup.clearLayers(); flussoBarra.classList.remove('on'); }
 const closureAlertLayerGroup = L.layerGroup().addTo(map);
+const segnalazioniLayerGroup = L.layerGroup().addTo(map);
 let closureAlertsVisible = true;
 let cpaLayers = {};
 let activeFilters = ['waiting', 'camp', 'staging'];
@@ -4587,6 +4647,7 @@ function toggleContactsMenu(forceOpen = null) {
   const shouldOpen = forceOpen !== null ? !!forceOpen : !menu.classList.contains('open');
   menu.classList.toggle('open', shouldOpen);
   btn.setAttribute('aria-expanded', shouldOpen ? 'true' : 'false');
+  if (!shouldOpen) document.body.classList.remove('contatti-sopra');
 
   // Abbassa z-index pulsanti info e notifiche
   const fabContainer = document.querySelector('.fab-container');
@@ -4962,6 +5023,49 @@ async function loadClosureAlerts() {
   renderClosureAlerts({ type: 'FeatureCollection', features: [] });
 }
 
+// ── SEGNALAZIONI DEI CITTADINI (solo quelle confermate) ───────────────────────
+const TIPI_SEGNALAZIONE = { strada: 'Strada allagata', albero: 'Albero o ramo caduto', ostacolo: 'Buca o ostacolo', frana: 'Frana o smottamento', altro: 'Altro' };
+async function loadSegnalazioni() {
+  try {
+    const r = await fetch(API_BASE + '/api/segnalazioni', { cache: 'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const elenco = await r.json();
+    segnalazioniLayerGroup.clearLayers();
+    elenco.forEach(s => {
+      const nome = TIPI_SEGNALAZIONE[s.tipo] || TIPI_SEGNALAZIONE.altro;
+      L.marker([s.lat, s.lon], { title: nome, alt: nome, icon: L.divIcon({ className: 'segnalazione-pin', iconSize: [30, 30],
+        html: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></svg>' }) })
+        .bindPopup(`<strong>${escapeHtml(nome)}</strong>${s.indirizzo ? `<br>${escapeHtml(s.indirizzo)}` : ''}${s.testo ? `<p style="margin:6px 0">${escapeHtml(s.testo)}</p>` : '<br>'}
+          <small>Segnalazione di un cittadino, controllata. Aggiornata il ${new Date(s.aggiornata * 1000).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' })}</small>`, { maxWidth: 180, autoPanPaddingTopLeft: [66, 110], autoPanPaddingBottomRight: [64, 10] }) // sul telefono resta tra i pulsanti ai lati
+        .addTo(segnalazioniLayerGroup);
+    });
+  } catch (e) { console.info('Segnalazioni non aggiornate:', e.message); } // restano quelle già sulla mappa
+}
+function toggleSegnalazioni(visible) {
+  if (visible) map.addLayer(segnalazioniLayerGroup); else map.removeLayer(segnalazioniLayerGroup);
+}
+
+// ── ACCOUNT (pagina account.html): icona colorata se si è entrati, pallino rosso se ci sono messaggi nuovi ──
+async function aggiornaAccount() {
+  let conto = null, admin = null;
+  try { conto = JSON.parse(localStorage.getItem('castelsafe-account')); admin = sessionStorage.getItem('closure_admin_token'); } catch (e) {}
+  const btn = document.getElementById('btn-account'), leggi = async (percorso, token) => {
+    try { const r = await fetch(API_BASE + percorso, { cache: 'no-store', headers: { Authorization: 'Bearer ' + token } }); return r.ok ? (await r.json()).length : 0; } catch (e) { return 0; }
+  };
+  btn.classList.toggle('dentro', !!(conto || admin));
+  const gestore = admin || (conto?.funzioni.includes('segnalazioni') && conto.token);
+  const [miei, gestione] = await Promise.all([conto ? leggi('/api/segnalazioni/chat-nuove', conto.token) : 0, gestore ? leggi('/api/segnalazioni/gestione/chat-nuove', gestore) : 0]);
+  btn.classList.toggle('nuovi', miei + gestione > 0);
+  btn.href = 'account.html' + (miei ? '#segnala' : gestione ? '#segnalazioni' : '');
+  const testo = 'Account' + (miei + gestione ? ', messaggi nuovi' : conto || admin ? ', accesso effettuato' : '');
+  btn.title = testo; btn.setAttribute('aria-label', testo);
+}
+function aggiornaSegnalazioni() { if (!document.hidden) { loadSegnalazioni(); aggiornaAccount(); } }
+aggiornaSegnalazioni();
+setInterval(aggiornaSegnalazioni, 60000);
+document.addEventListener('visibilitychange', aggiornaSegnalazioni);
+window.addEventListener('pageshow', e => { if (e.persisted) aggiornaSegnalazioni(); }); // "indietro" dalla pagina Account
+
 function toggleClosureAlerts(visible) {
   closureAlertsVisible = visible;
   if (visible) map.addLayer(closureAlertLayerGroup);
@@ -5135,6 +5239,11 @@ const LayerSwitcher = L.Control.extend({
             <span class="layer-swatch alert"></span>
             Strade/aree chiuse
           </label>
+          <label class="layer-control-item">
+            <input type="checkbox" id="toggle-segnalazioni" checked onchange="toggleSegnalazioni(this.checked)">
+            <span class="layer-swatch" style="background:#d97706; height:16px; border-radius:50%;"></span>
+            Segnalazioni dei cittadini
+          </label>
 		  <div class="layer-control-section-title">Presidi di Emergenza</div>
           <label class="layer-control-item">
 		    <input type="checkbox" id="toggle-sede-pc" checked onchange="togglePCLayer(this.checked)">
@@ -5241,7 +5350,7 @@ map.addControl(new LayerSwitcher());
 
 // i livelli spenti si ricordano tra una visita e l'altra (il radar no: riparte sempre spento)
 {
-  const ids = ['toggle-waterways', 'filter-waiting', 'filter-camp', 'filter-staging', 'toggle-closures', 'toggle-sede-pc'];
+  const ids = ['toggle-waterways', 'filter-waiting', 'filter-camp', 'filter-staging', 'toggle-closures', 'toggle-segnalazioni', 'toggle-sede-pc'];
   let spenti = [];
   try { spenti = JSON.parse(localStorage.getItem('layersOff') || '[]'); } catch (e) {}
   ids.forEach(id => { const cb = document.getElementById(id); if (cb && spenti.includes(id)) { cb.checked = false; cb.dispatchEvent(new Event('change')); } });
@@ -7600,12 +7709,19 @@ function showIOSInstallBanner() {
   const IPAD = /iPad/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const OS = IS_IOS ? (IPAD ? 'iPad' : 'iPhone') : /Android/i.test(UA) ? 'Android' : /Windows/i.test(UA) ? 'Windows' : /Mac/i.test(UA) ? 'Mac' : /CrOS/i.test(UA) ? 'ChromeOS' : /Linux|X11/i.test(UA) ? 'Linux' : 'il computer';
   const BR = /EdgiOS|Edg\//.test(UA) ? 'Edge' : /OPR\/|OPiOS/.test(UA) ? 'Opera' : /FxiOS|Firefox/.test(UA) ? 'Firefox' : /CriOS|Chrome\//.test(UA) ? 'Chrome' : /SamsungBrowser/.test(UA) ? 'Samsung Internet' : /Safari/.test(UA) ? 'Safari' : 'il browser';
-  const MODO = IS_ANDROID ? 'android' : IS_STANDALONE ? 'standalone' : IS_IOS ? 'ios-browser' : 'desktop';
+  const iphone = () => document.documentElement.classList.contains('iphone');
+  const MODO = iphone() && !IS_IOS ? 'standalone' /* anteprima ?iphone dal computer */ : IS_ANDROID ? 'android' : IS_STANDALONE ? 'standalone' : IS_IOS ? 'ios-browser' : 'desktop';
   const KEY = 'cs_wizard_' + MODO;
   const visto = () => { try { return !!localStorage.getItem(KEY); } catch { return true; } };
   const segna = () => { try { localStorage.setItem(KEY, '1'); } catch {} if (MODO === 'android') snoozeApkBanner(3); }; // su Android il banner «Scarica l'app» non si ripete subito dopo la guida
   const giaAttive = ('Notification' in window) && Notification.permission === 'granted';
-  const dovuta = !visto() && !((MODO === 'standalone' || MODO === 'desktop') && giaAttive);
+  // segnalazioni e account sono arrivati dopo: chi ha già visto la guida (o ha già le notifiche) riceve una volta sola quelle due pagine.
+  // Non su Android (c'è l'app) né su iPhone nel browser: l'app aggiunta alla Home non vedrebbe quell'account.
+  const KEY_NOVITA = 'cs_wizard_account', conAccount = MODO === 'standalone' || MODO === 'desktop';
+  const entrato = () => { try { return !!(localStorage.getItem('castelsafe-account') || sessionStorage.getItem('closure_admin_token')); } catch { return false; } };
+  const novitaVista = () => { try { return !!localStorage.getItem(KEY_NOVITA); } catch { return true; } };
+  const intera = !visto() && !(conAccount && giaAttive);
+  const dovuta = intera || (conAccount && !novitaVista() && !entrato());
   window.WIZARD_DUE = dovuta;
 
   const SHARE = '<svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="m8 7 4-4 4 4"/><path d="M5 11v9h14v-9"/></svg>';
@@ -7613,13 +7729,16 @@ function showIOSInstallBanner() {
   const BELL = '<svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>';
   const PHONE = '<svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg>';
 
-  let pag = 0, el = null;
+  const PERICOLO = '<svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></svg>';
+  const PERSONA = '<svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M20 21a8 8 0 0 0-16 0"/></svg>';
+
+  let pag = 0, el = null, soloNovita = false, presenta = false;
 
   function statoNotifiche() {
     if (!SUPPORTS_PUSH) return '<p class="wz-no">Questo dispositivo non supporta le notifiche.</p>';
     if (!('Notification' in window)) return '';
     if (Notification.permission === 'granted') return '<p class="wz-ok">✔ Notifiche attive</p>';
-    if (Notification.permission === 'denied') return '<p class="wz-no">Le notifiche sono bloccate. Si riattivano dalle impostazioni del browser (il lucchetto accanto all\'indirizzo) o del telefono.</p>';
+    if (Notification.permission === 'denied') return iphone() ? '<p class="wz-no">Le notifiche sono bloccate. Si riattivano da Impostazioni dell\'iPhone › Notifiche › CastelSafe.</p>' : '<p class="wz-no">Le notifiche sono bloccate. Si riattivano dalle impostazioni del browser (il lucchetto accanto all\'indirizzo) o del telefono.</p>';
     return '';
   }
 
@@ -7636,25 +7755,111 @@ function showIOSInstallBanner() {
       <p class="wz-note">Oppure salta: potrai farlo quando vuoi dal pulsante con la campanella.</p>`,
   });
 
+  const pSegnala = () => ({
+    h: `<div class="wz-ico">${PERICOLO}</div><h2>Segnala un problema</h2>
+      <p>Strada allagata, albero caduto, buca, frana: indica il punto sulla mappa e, se vuoi, aggiungi una foto.</p>
+      <ol><li>Chi gestisce le segnalazioni la controlla e, se serve, ti scrive in chat.</li><li>Se è confermata compare sulla mappa, senza il tuo nome e senza la foto.</li><li>Ne segui lo stato da «Le tue segnalazioni».</li></ol>
+      <p class="wz-no">Qualcuno è in pericolo? Chiama il 112: le segnalazioni non vengono lette subito.</p>`,
+  });
+  const pAccount = () => ({
+    h: `<div class="wz-ico">${PERSONA}</div><h2>Il tuo account</h2>
+      ${entrato() ? '<p class="wz-ok">✔ Hai già fatto l\'accesso</p><p>Le segnalazioni e le funzioni attivate dall\'amministratore sono nella pagina Account.</p>'
+        : `<p>Serve solo per inviare segnalazioni. Bastano nome e mail: ti arriva un codice, poi scegli la password.</p>
+      <a class="wz-btn pri big" href="account.html#crea">Crea account</a>
+      <p>Hai già un account nell'app Android? È lo stesso: <a href="account.html">entra</a>.</p>
+      <p class="wz-note">È facoltativo: mappa, allerte, sensori e notifiche funzionano anche senza. Puoi crearlo quando vuoi dall'icona con la persona.</p>`}`,
+  });
+
+  // ── iPhone: le stesse pagine, nello stesso ordine, dell'introduzione dell'app Android (Benvenuto.kt).
+  // Mancano solo widget, batteria e sirena, che su un sito non esistono.
+  const ICO = {
+    casa: '<path d="M3 11 12 3l9 8M5 10v11h14V10M10 21v-6h4v6"/>', onde: '<path d="M3 8c3-3 6 3 9 0s6 3 9 0M3 13c3-3 6 3 9 0s6 3 9 0M3 18c3-3 6 3 9 0s6 3 9 0"/>',
+    pin: '<path d="M12 22s7-7.5 7-13A7 7 0 0 0 5 9c0 5.5 7 13 7 13z"/><circle cx="12" cy="9" r="2.5"/>', info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7v.5"/>',
+    fulmine: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>', luna: '<path d="M20 14A8.5 8.5 0 0 1 10 4a8.5 8.5 0 1 0 10 10z"/>', fatto: '<path d="m5 13 4 4L19 7"/>',
+  };
+  const svg = (d) => BELL.replace(/<path.*(?=<\/svg>)/, d);
+  const scheda = (ico, titolo, testo, punti = [], sotto = '') => ({ h: `<div class="wz-ico">${ico}</div><h2>${titolo}</h2><p class="wz-testo">${testo}</p>${punti.length ? `<ul>${punti.map((x) => `<li>${x}</li>`).join('')}</ul>` : ''}${sotto}` });
+  const STATO = '<div class="np-status" role="status" aria-live="polite"></div>';
+  const livelli = (v, prova) => `<div class="np-card"><div class="np-voce" data-key="${v.key}">${npLevelsHtml(v)}${prova ? `<div class="np-actions">${npProvaBtn(v)}</div>` : ''}</div></div>`;
+  const PREF = 'ip-preferite'; // le ★ della Home (iphone.js)
+  const preferite = () => { try { return JSON.parse(localStorage.getItem(PREF)) || []; } catch { return []; } };
+
+  // Sensori: quali stazioni seguire e, una volta sola, come avvisare per tutte.
+  const SENS = [['ROSSO', 'Soglia rossa (critica)'], ['ARANCIONE', 'Soglia arancione'], ['GIALLO', 'Soglia gialla (attenzione)'], ['VERDE', 'Rientro sotto soglia']];
+  const sensoriDi = (id) => NP_VOCI_SENSORI.filter((v) => v.stazione === id);
+  const seguita = (id) => sensoriDi(id).some((v) => v.livelli.some((l) => npModo(v, l) !== 'NO'));
+  let modello = null; // il modo scelto per ogni livello, ricordato anche se si spengono tutte le stazioni
+  const scriviStazione = (id, on) => sensoriDi(id).forEach((v) => v.livelli.forEach((l) => npSetModo(v, l, on ? modello[l] : 'NO')));
+  function sensoriHtml() {
+    const attive = NP_STAZIONI.filter((s) => seguita(s.id));
+    if (!modello) { const v = attive.length && sensoriDi(attive[0].id)[0]; modello = Object.fromEntries(SENS.map(([l]) => [l, v ? npModo(v, l) : npDefault('', l)])); }
+    return `<div class="np-card"><div class="np-card-head"><div class="np-card-title">Stazioni da seguire</div><div class="np-card-sub">Attiva gli avvisi delle stazioni che ti interessano. La ★ le porta in cima nella Home.</div></div>${NP_STAZIONI.map((s) => { const su = preferite().includes(+s.id); return `
+      <div class="np-row"><div class="np-row-text"><div class="np-voce-title">${s.nome}</div><div class="np-card-sub">${s.sub}</div></div><button type="button" class="wz-stella" data-az="stella" data-id="${s.id}" aria-pressed="${su}" aria-label="Metti ${s.nome} in cima">${su ? '★' : '☆'}</button><input type="checkbox" data-stazione="${s.id}" aria-label="Avvisi di ${s.nome}, ${s.sub}"${seguita(s.id) ? ' checked' : ''}></div>`; }).join('')}</div>` +
+      (!attive.length ? '' : `<div class="np-card"><div class="np-card-head"><div class="np-card-title">Quando avvisarti</div><div class="np-card-sub">Vale per tutte le stazioni attive e per ogni dato (livello, pioggia, vento…). Il dettaglio si cambia in Opzioni › Personalizza notifiche.</div></div><div class="np-levels">${SENS.map(([l, t]) => `<div class="np-level"><div class="np-level-label">${npDot(l)}${t}</div><div class="np-seg" role="group" aria-label="${t}">${npModiPer(l).map((m) => `<button type="button" data-az="modello" data-l="${l}" data-m="${m}" aria-pressed="${modello[l] === m}">${NP_MODI[m]}</button>`).join('')}</div></div>`).join('')}<div class="np-actions">${npProvaBtn(sensoriDi(attive[0].id)[0])}</div></div></div>`);
+  }
+  function riepilogoHtml() {
+    const st = NP_STAZIONI.filter((s) => seguita(s.id)).map((s) => s.nome), riga = (t, h) => `<div class="np-card"><div class="np-single"><div class="np-voce-title">${t}</div>${h}</div></div>`, sub = (t) => `<div class="np-card-sub">${t}</div>`;
+    return (statoNotifiche() || '<p class="wz-no">Notifiche non ancora attive: finché non le attivi non ricevi nulla.</p>') +
+      [NP_VOCE_ALLERTA, NP_VOCE_AVVISI, NP_VOCE_COMUNICAZIONI, NP_VOCE_TEMPORALI, NP_VOCE_TEMPORALI_INFO].map((v) => riga(v.titolo, `<div class="np-pills">${npPillsHtml(v)}</div>`)).join('') +
+      riga('Sensori ARPAV', sub(st.length ? st.join(', ') : 'Nessuna stazione attiva')) +
+      riga('Ore di quiete', sub(npPrefs.quiete ? `Dalle ${npHm(npPrefs.quieteDa)} alle ${npHm(npPrefs.quieteA)}${npPrefs.rossoSempre ? ' (il rosso suona comunque)' : ''}` : 'Spente')) +
+      '<p class="wz-note">Puoi cambiare tutto quando vuoi da Opzioni › Personalizza notifiche.</p>';
+  }
+  const LINK_ACCOUNT = '<div class="wz-conto"><a class="wz-btn big" href="account.html">Entra o crea un account</a></div>';
+  const introSegnala = () => scheda(svg('<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/>'), 'Segnala un problema', 'Strada allagata, albero caduto, buca, frana: indica il punto sulla mappa e, se vuoi, aggiungi una foto.', ['Il pulsante per segnalare è in Home, sotto il bollettino.', 'Chi gestisce le segnalazioni la controlla e, se serve, ti scrive in chat.', 'Se è confermata compare sulla mappa, senza il tuo nome e senza la foto.', 'Qualcuno è in pericolo? Chiama il 112: le segnalazioni non vengono lette subito.']);
+  const introAccount = (link) => ({ conto: link, ...scheda(PERSONA, 'Il tuo account', 'Serve solo per inviare segnalazioni. Allerte, sensori, mappa e notifiche funzionano anche senza.', ['Bastano nome e mail: ti arriva un codice, poi scegli la password.', 'Lo trovi in alto a destra nella Home, con l\'icona della persona.', 'Lo stesso account vale anche nell\'app Android.', 'Le squadre di volontari entrano da lì con il QR o il codice del COC, senza account.']) });
+  // Ogni voce è una funzione: si disegna solo la pagina aperta (le preferenze si leggono all'apertura della guida).
+  const PRESENTA = [
+    () => scheda(svg(ICO.casa), 'Benvenuto in CastelSafe', 'La protezione civile di Castelfranco Veneto sempre con te: allerte, fiumi, avvisi e mappa, senza pubblicità e senza obbligo di account.', ['Scorri per scoprire cosa puoi fare.', 'Puoi saltare: la guida si rivede da Opzioni.']),
+    () => scheda(PERICOLO, 'Allerte meteo', 'In Home trovi il bollettino della Protezione Civile del Veneto per la nostra zona (E1), per oggi e per domani.', ['Ogni rischio ha il suo colore: idraulico, idrogeologico, temporali, vento, caldo, neve e ghiaccio.', 'Verde: nessuna criticità. Poi giallo, arancione e rosso.', 'Tocca il bollettino per i dettagli e le previsioni.']),
+    () => scheda(svg(ICO.onde), 'Fiumi e sensori', 'Livelli dei fiumi, pioggia, vento e temperatura dalle stazioni ARPAV, aggiornati man mano che arrivano.', ['I dati scorrono a carosello e si fermano su quelli sopra soglia o in rapida salita.', 'La freccia ↗ ↘ → mostra la tendenza dell\'ultima ora.', 'Tocca la ★ accanto al nome per portare una stazione in cima.', 'Tocca un valore per aprire la stazione, con grafico e storico.']),
+    () => scheda(svg(ICO.pin), 'Mappa e avvisi', 'La mappa mostra le aree di protezione civile, i corsi d\'acqua e le strade o aree chiuse.', ['Con i livelli accendi o spegni ogni elemento, compreso il radar che mostra dove sta piovendo.', 'In Home, l\'icona Avvisi accanto al telefono apre chiusure, divieti e pericoli, in corso e programmati.', 'Tocca un punto sulla mappa per i dettagli e per navigare fin lì.']),
+    () => scheda(svg(ICO.info), 'Guida e numeri utili', 'Sappi sempre cosa fare e chi chiamare.', ['«Cosa fare in caso di allerta» ha i passi per ogni rischio, dal kit di emergenza ai numeri utili.', 'L\'icona del telefono, in alto nella Home, apre i numeri di emergenza.', 'In Opzioni trovi notifiche, aggiornamenti, fonti dei dati e questa introduzione.']),
+    introSegnala, () => introAccount(false),
+  ];
+  const SCEGLI = [
+    () => scheda(BELL, 'Ora le notifiche', 'Nelle prossime pagine scegli cosa ricevere e come, per ogni cosa e per ogni livello. Ogni scelta vale subito e la cambi quando vuoi da Opzioni › Personalizza notifiche. Prima, i quattro modi:', [], `<div class="np-card"><div class="np-single np-legend">${[['NO', 'Non ricevi niente.'], ['SILENZIOSA', 'Arriva senza suono né vibrazione.'], ['SUONO', 'Suono e vibrazione normali. Segue il telefono: se è in silenzioso, o con «Non disturbare», non suona.'], ['ALLARME', 'Come Suono, ma suona anche nelle ore di quiete. Per le cose davvero gravi, come un\'allerta rossa.']].map(([m, t]) => `<div class="np-legend-row"><i class="np-pill m-${m}">${NP_MODI[m]}</i><span>${t}</span></div>`).join('')}</div></div><p class="wz-note">Su iPhone suono e vibrazione dipendono anche dalle impostazioni di iOS, che potrebbero non rispettare «Muta».</p>`),
+    () => scheda(BELL, 'Permesso', 'Senza il permesso le notifiche non arrivano.', [], `<div id="wz-stato">${statoNotifiche()}</div>${SUPPORTS_PUSH && Notification.permission === 'default' ? '<button type="button" class="wz-btn pri big" data-az="attiva">Consenti notifiche</button><p class="wz-note">Quando l\'iPhone ti chiede il permesso, tocca «Consenti».</p>' : ''}`),
+    () => scheda(PERICOLO, 'Allerta meteo', 'Il bollettino della Protezione Civile per la zona E1. Scegli come essere avvisato per ogni livello.', [], livelli(NP_VOCE_ALLERTA, true) + STATO),
+    () => scheda(svg(ICO.onde), 'Fiumi e sensori', 'Livelli, pioggia, vento e temperatura delle stazioni ARPAV oltre le soglie.', [], sensoriHtml() + STATO),
+    () => scheda(svg(ICO.pin), 'Avvisi e comunicazioni', 'Nuove chiusure e divieti sulla mappa, e i messaggi diretti della Protezione Civile.', [], `<div class="np-card">${npSingleHtml(NP_VOCE_AVVISI)}${npSingleHtml(NP_VOCE_COMUNICAZIONI)}</div>` + STATO),
+    () => scheda(svg(ICO.fulmine), 'Temporali', 'Le celle temporalesche che si avvicinano a Castelfranco, viste dal radar.', [], livelli(NP_VOCE_TEMPORALI, true) + `<div class="np-card">${npSingleHtml(NP_VOCE_TEMPORALI_INFO)}</div>` + STATO + '<p class="wz-note">Il servizio che invia gli avvisi sui temporali è ancora in prova: le notifiche arriveranno quando sarà attivato, con le scelte che fai qui.</p>'),
+    () => scheda(svg(ICO.luna), 'Ore di quiete', 'Di notte le notifiche con suono possono arrivare in silenzio, tranne il rosso se vuoi.', [], npQuieteHtml() + STATO),
+    () => ({ conto: true, ...scheda(svg(ICO.fatto), 'Tutto pronto', 'Ecco cosa hai scelto.', [], riepilogoHtml()) }),
+  ];
+
+  // iPhone in Safari: tutto in una pagina. I pulsanti da toccare sono quelli di Safari, non questi: li indica la freccia.
+  // Da iOS 26 «Condividi» sta nel menu ••• a destra dell'indirizzo; prima è al centro della barra in basso. Su iPad è in alto a destra.
+  function pInstalla() {
+    const nuovo = parseInt((UA.match(/Version\/(\d+)/) || [])[1], 10) >= 26 && !IPAD;
+    const passo = IPAD ? `Tocca <strong>Condividi</strong> ${SHARE}, in alto a destra nella barra di Safari.`
+      : nuovo ? `Nella barra di Safari, <strong>in basso a destra</strong> accanto all'indirizzo, tocca i <strong>tre puntini •••</strong> e poi <strong>Condividi</strong> ${SHARE}.<br><span class="wz-note">Se in basso vedi già ${SHARE}, tocca quello.</span>`
+      : `Nella barra di Safari, <strong>in basso al centro</strong>, tocca <strong>Condividi</strong> ${SHARE}.`;
+    const punta = `<div class="wz-freccia${IPAD ? ' alto destra' : nuovo ? ' destra' : ''}" role="status">${IPAD ? '' : '<span>Il pulsante è qui sotto, in Safari</span>'}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v17M5 13l7 7 7-7"/></svg>${IPAD ? '<span>Il pulsante è qui sopra, in Safari</span>' : ''}</div>`;
+    return { installa: true, sopra: IPAD ? punta : '', sotto: IPAD ? '' : punta, h: `<h2>Installa CastelSafe</h2>
+      <p class="wz-dove">I pulsanti da toccare non sono in questa pagina: sono in Safari, qui ${IPAD ? 'sopra' : 'sotto'}.</p>
+      <p class="wz-no wz-gira">Tieni il telefono in verticale: così la barra di Safari è in basso.</p>
+      <ol class="wz-passi"><li>${passo}</li>
+      <li>Si apre un elenco: scorrilo e tocca <strong>Aggiungi alla schermata Home</strong> ${ADD}.</li>
+      <li>Tocca <strong>Aggiungi</strong>, in alto a destra.</li>
+      <li>Chiudi Safari e apri CastelSafe dalla <strong>nuova icona</strong>: lì attivi le notifiche.</li></ol>` };
+  }
+
   function pagine() {
+    if (iphone() && MODO === 'standalone' && soloNovita) return [introSegnala, () => introAccount(true)];
+    if (iphone() && MODO === 'standalone') return [...PRESENTA, ...SCEGLI];
+    if (iphone() && presenta) return PRESENTA; // in Safari le notifiche non esistono ancora
+    if (soloNovita) return [pSegnala(), pAccount()];
     if (MODO === 'android') return [{ solo: true, h: `<div class="wz-ico">${PHONE}</div><h2>Su Android usa l'app</h2>
       <p>L'app CastelSafe è più affidabile del sito: le notifiche arrivano subito e c'è l'allarme sonoro.</p>
       <a class="wz-btn pri big" data-apk href="${apkDirectUrl}" rel="noopener" data-az="apk">Scarica l'app</a>
       <ol class="wz-note"><li>Tocca «Scarica l'app».</li><li>Apri il file scaricato.</li><li>Se te lo chiede, consenti l'installazione da questa fonte.</li></ol>` }];
-    if (MODO === 'standalone') return [pNotifiche(), pPersonalizza()];
+    if (MODO === 'standalone') return [pNotifiche(), pPersonalizza(), pSegnala(), pAccount()];
     if (MODO === 'ios-browser') {
-      const p = [];
-      if (BR !== 'Safari') p.push({ h: `<div class="wz-ico">${PHONE}</div><h2>Apri questa pagina con Safari</h2>
+      return [BR === 'Safari' ? pInstalla() : { solo: true, h: `<div class="wz-ico">${PHONE}</div><h2>Apri questa pagina con Safari</h2>
         <p>Su ${OS} l'app si installa solo da Safari. Stai usando ${BR}.</p>
         <button type="button" class="wz-btn pri big" data-az="copia">Copia il link</button>
-        <p class="wz-note">Apri Safari, tocca la barra in alto, incolla il link e premi Invio.</p>` });
-      p.push({ h: `<div class="wz-ico">${SHARE}</div><h2>1. Tocca «Condividi»</h2>
-        <p>Il pulsante ha un quadrato con una freccia verso l'alto. Su ${OS} è ${IPAD ? 'in alto a destra' : 'nella barra in basso, al centro'}.</p>` });
-      p.push({ h: `<div class="wz-ico">${ADD}</div><h2>2. «Aggiungi alla schermata Home»</h2>
-        <p>Scorri il menu verso l'alto se non lo vedi, tocca <strong>«Aggiungi alla schermata Home»</strong> e poi <strong>«Aggiungi»</strong> in alto a destra.</p>` });
-      p.push({ h: `<div class="wz-ico">${PHONE}</div><h2>3. Apri CastelSafe dalla Home</h2>
-        <p>Chiudi Safari e tocca l'icona di CastelSafe nella schermata Home.</p><p>Lì ti aiuteremo ad attivare le notifiche.</p>` });
-      return p;
+        <p class="wz-note">Apri Safari, tocca la barra dell'indirizzo, incolla il link e premi Vai.</p>` }];
     }
     // computer
     const chrome = ['Chrome', 'Edge', 'Opera'].includes(BR);
@@ -7664,40 +7869,63 @@ function showIOSInstallBanner() {
       : '<p>' + BR + ' non installa le app: puoi usare il sito direttamente da qui. Vai al passo successivo.</p>';
     return [{ h: `<div class="wz-ico">${PHONE}</div><h2>Installa CastelSafe</h2>
       <p>Stai usando ${BR} su ${OS}. Installato, CastelSafe si apre come un programma, senza cercare il sito ogni volta.</p>${come}<p class="wz-note">È facoltativo: le notifiche funzionano anche senza.</p>` },
-      pNotifiche(), pPersonalizza()];
+      pNotifiche(), pPersonalizza(), pSegnala(), pAccount()];
   }
 
-  function chiudi() { el?.remove(); el = null; window.WIZARD_DUE = false; }
+  function chiudi() { el?.remove(); el = null; window.WIZARD_DUE = false; window.dispatchEvent(new Event('guida-chiusa')); }
 
   function render() {
-    const P = pagine(), n = P.length, c = P[Math.min(pag, n - 1)];
-    const ultima = pag >= n - 1;
-    el.innerHTML = `<div class="wz-top"><span>${n > 1 ? 'Passo ' + (pag + 1) + ' di ' + n : 'CastelSafe'}</span><button type="button" class="wz-btn" style="min-height:40px;padding:6px 14px;font-weight:700" data-az="chiudi">Non ora</button></div>
-      <div class="wz-bar"><i style="width:${Math.round((pag + 1) / n * 100)}%"></i></div>
-      <div class="wz-body">${c.h}</div>
-      <div class="wz-foot">${pag > 0 ? '<button type="button" class="wz-btn" data-az="indietro">Indietro</button>' : ''}${c.solo ? '<button type="button" class="wz-btn" data-az="chiudi">Continua con il sito</button>' : `<button type="button" class="wz-btn pri" data-az="${ultima ? 'chiudi' : 'avanti'}">${ultima ? 'Fine' : 'Avanti'}</button>`}</div>`;
+    const P = pagine(), n = P.length, i = Math.min(pag, n - 1), c = typeof P[i] === 'function' ? P[i]() : P[i], app = typeof P[i] === 'function';
+    const ultima = pag >= n - 1, barra = `<div class="wz-bar"><i style="width:${Math.round((pag + 1) / n * 100)}%"></i></div>`;
+    el.classList.toggle('app', app); el.classList.toggle('inst', !!c.installa);
+    el.innerHTML = `${c.sopra || ''}<div class="wz-top">${app ? (soloNovita ? '<span style="margin-right:auto">Novità</span>' : '') : `<span>${soloNovita ? 'Novità · ' : ''}${n > 1 ? 'Passo ' + (pag + 1) + ' di ' + n : 'CastelSafe'}</span>`}${app && ultima ? '' : `<button type="button" class="wz-btn" style="min-height:40px;padding:6px 14px;font-weight:700" data-az="chiudi">${app ? 'Salta' : 'Non ora'}</button>`}</div>
+      ${app || c.installa ? '' : barra}
+      <div class="wz-body">${c.h}</div>${app ? `<div class="wz-passo">${barra}${pag + 1} di ${n}</div>` : ''}${c.conto && !entrato() ? LINK_ACCOUNT : ''}
+      ${c.installa ? c.sotto : `<div class="wz-foot">${pag > 0 ? '<button type="button" class="wz-btn" data-az="indietro">Indietro</button>' : ''}${c.solo ? '<button type="button" class="wz-btn" data-az="chiudi">Continua con il sito</button>' : `<button type="button" class="wz-btn pri" data-az="${ultima ? 'chiudi' : 'avanti'}">${!ultima ? 'Avanti' : app && !soloNovita ? 'Inizia' : 'Fine'}</button>`}</div>`}`;
+    const h2 = el.querySelector('h2'); h2.tabIndex = -1; h2.focus({ preventScroll: true }); // chi usa VoiceOver riparte dal titolo
+  }
+  function ridisegna(sel) { // stessa pagina: restano la posizione e il pulsante toccato
+    const y = el.querySelector('.wz-body').scrollTop; render(); el.querySelector('.wz-body').scrollTop = y; el.querySelector(sel)?.focus({ preventScroll: true });
   }
 
   async function azione(a, t) {
     if (a === 'chiudi') return chiudi();
     if (a === 'avanti') { pag++; return render(); }
     if (a === 'indietro') { pag--; return render(); }
+    if (a === 'stella') { const id = +t.dataset.id, l = preferite(); try { localStorage.setItem(PREF, JSON.stringify(l.includes(id) ? l.filter((x) => x !== id) : [...l, id])); } catch {} return ridisegna(`.wz-stella[data-id="${t.dataset.id}"]`); }
+    if (a === 'modello') { const seguite = NP_STAZIONI.filter((s) => seguita(s.id)); modello[t.dataset.l] = t.dataset.m; seguite.forEach((s) => scriviStazione(s.id, true)); npCommit(true); return ridisegna(`[data-l="${t.dataset.l}"][data-m="${t.dataset.m}"]`); }
     if (a === 'apk') { segna(); snoozeApkBanner(30); return; } // il link scarica da solo
     if (a === 'copia') { try { await navigator.clipboard.writeText(location.href); t.textContent = '✔ Link copiato'; } catch { t.textContent = 'Copia il link dalla barra'; } return; }
     if (a === 'installa') { const d = deferredInstallPrompt; if (!d) return; deferredInstallPrompt = null; d.prompt(); await d.userChoice; return render(); }
     if (a === 'attiva') { t.disabled = true; t.textContent = 'Attivo…'; try { await subscribeUser(); } catch {} return render(); }
-    if (a === 'prefs') { chiudi(); if (typeof openNotifPrefs === 'function') openNotifPrefs(); return; }
+    if (a === 'prefs') { // la guida aspetta: chiuse le preferenze, si va avanti da lì
+      const m = document.getElementById('notif-prefs-modal'); await openNotifPrefs(); el.style.display = 'none';
+      const oss = new MutationObserver(() => { if (m.classList.contains('open')) return; oss.disconnect(); el.style.display = ''; pag++; render(); });
+      oss.observe(m, { attributes: true, attributeFilter: ['class'] });
+    }
   }
 
-  window.avviaWizard = function (forza) {
+  // forza: aperta a mano. 'intro' = dalle Opzioni dell'iPhone, dove si vuole la presentazione anche se si è ancora in Safari.
+  window.avviaWizard = async function (forza) {
     if (el) return;
-    pag = 0;
+    pag = 0; modello = null; presenta = forza === 'intro'; soloNovita = !forza && !intera;
+    if (conAccount) { try { localStorage.setItem(KEY_NOVITA, '1'); } catch {} }
     el = document.createElement('div');
     el.id = 'wz'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Guida iniziale');
-    el.addEventListener('click', (e) => { const t = e.target.closest('[data-az]'); if (t) azione(t.dataset.az, t); });
+    el.addEventListener('click', (e) => { const t = e.target.closest('[data-az]'); if (t) return azione(t.dataset.az, t);
+      if (e.target.closest('.wz-body, .wz-freccia')) { const f = el.querySelector('.wz-freccia'); if (f) { f.classList.add('colpo'); f.querySelector('span').textContent = 'Non qui: tocca più ' + (IPAD ? 'su' : 'giù') + ', in Safari'; setTimeout(() => f.classList.remove('colpo'), 2500); } } });
+    if (iphone()) {
+      npInitEvents(el, () => ridisegna('#np-quiete'));
+      el.addEventListener('change', (e) => { const id = e.target.dataset.stazione; if (id) { scriviStazione(id, e.target.checked); npCommit(true); ridisegna(`[data-stazione="${id}"]`); } });
+      let x0 = null, y0 = 0; // si scorre anche col dito, come nell'app (dal bordo no: lì è il gesto «indietro» di iOS)
+      el.addEventListener('touchstart', (e) => { const p = e.touches[0]; x0 = e.touches.length === 1 && p.clientX > 30 && p.clientX < innerWidth - 30 ? p.clientX : null; y0 = p.clientY; }, { passive: true });
+      el.addEventListener('touchend', (e) => { if (x0 === null) return; const p = e.changedTouches[0], dx = p.clientX - x0; x0 = null; if (Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(p.clientY - y0)) el.querySelector(`.wz-foot [data-az="${dx < 0 ? 'avanti' : 'indietro'}"]`)?.click(); }, { passive: true });
+      document.getElementById('np-content').innerHTML = ''; // stessi campi della guida: si ridisegnano riaprendo le preferenze
+    }
     document.body.appendChild(el);
     document.getElementById('install-banner')?.remove(); document.getElementById('ios-install-banner')?.remove();
     segna();
+    if (iphone()) await npLoad();
     render();
   };
 
@@ -7705,7 +7933,7 @@ function showIOSInstallBanner() {
   if (dovuta) { let t = 0; const att = setInterval(() => {
     t += 250;
     const l = document.getElementById('boot-loader');
-    if (t >= 500 && (!l || l.classList.contains('boot-loader-hidden') || t >= 6000)) { clearInterval(att); window.avviaWizard(); }
+    if (t >= 500 && (!l || l.classList.contains('boot-loader-hidden') || t >= 6000)) { clearInterval(att); window.avviaWizard(false); }
   }, 250); }
 })();
 
@@ -7871,7 +8099,6 @@ const NP_TUTTE = [NP_VOCE_ALLERTA, ...NP_VOCI_SENSORI, NP_VOCE_AVVISI, NP_VOCE_C
 let npPrefs = null;
 let npLoadOk = false;
 let npSyncTimer = null;
-let npEventsReady = false;
 
 // Come l'APK: rientri, fine allerta e chiusure arrivano muti, il resto con suono.
 function npDefault(voceKey, livello) {
@@ -7949,10 +8176,10 @@ async function npSubscribeBody(sub) {
 }
 
 function npSetStatus(kind, text) {
-  const el = document.getElementById('np-status');
-  if (!el) return;
-  el.className = 'np-status' + (kind ? ' ' + kind : '');
-  el.textContent = text || '';
+  document.querySelectorAll('.np-status').forEach(el => { // nella schermata delle preferenze e nella guida
+    el.className = 'np-status' + (kind ? ' ' + kind : '');
+    el.textContent = text || '';
+  });
 }
 
 function npStatusIniziale() {
@@ -8090,23 +8317,27 @@ function npRender() {
   h += `<div class="np-card">${npSingleHtml(NP_VOCE_AVVISI)}${npSingleHtml(NP_VOCE_COMUNICAZIONI)}</div>`;
   h += '<div class="np-section">Temporali</div>';
   h += `<div class="np-card">${npVoceHtml(NP_VOCE_TEMPORALI, open.has('temporali'))}${npSingleHtml(NP_VOCE_TEMPORALI_INFO)}</div>`;
-  h += '<div class="np-section">Ore di quiete</div><div class="np-card">';
+  h += '<div class="np-section">Ore di quiete</div>' + npQuieteHtml();
+  box.innerHTML = h;
+}
+
+function npQuieteHtml() {
+  let h = '<div class="np-card">';
   h += `<label class="np-row"><div class="np-row-text"><div class="np-voce-title">Ore di quiete</div><div class="np-card-sub">In questa fascia le notifiche con suono arrivano in silenzio. Quelle su «Allarme» suonano comunque.</div></div><input type="checkbox" id="np-quiete"${npPrefs.quiete ? ' checked' : ''}></label>`;
   if (npPrefs.quiete) {
     h += `<div class="np-times"><label>Dalle <input type="time" id="np-quiete-da" value="${npHm(npPrefs.quieteDa)}"></label><label>Alle <input type="time" id="np-quiete-a" value="${npHm(npPrefs.quieteA)}"></label></div>`;
     h += `<label class="np-row"><div class="np-row-text"><div class="np-voce-title">Il livello rosso suona comunque</div><div class="np-card-sub">Allerta rossa e sensori oltre la soglia rossa suonano anche nelle ore di quiete.</div></div><input type="checkbox" id="np-rosso"${npPrefs.rossoSempre ? ' checked' : ''}></label>`;
   }
-  h += '</div>';
-  box.innerHTML = h;
+  return h + '</div>';
 }
 
 // Aggiorna solo la voce toccata, senza ridisegnare tutto (mantiene il focus).
 function npAggiornaVoce(v) {
-  const el = document.querySelector(`#np-content [data-key="${v.key}"]`);
-  if (!el) return;
-  const pills = el.querySelector('.np-pills');
-  if (pills) pills.innerHTML = npPillsHtml(v);
-  el.querySelectorAll('.np-seg button').forEach(b => b.setAttribute('aria-pressed', String(npModo(v, b.dataset.livello) === b.dataset.modo)));
+  document.querySelectorAll(`[data-key="${v.key}"]`).forEach(el => {
+    const pills = el.querySelector('.np-pills');
+    if (pills) pills.innerHTML = npPillsHtml(v);
+    el.querySelectorAll('.np-seg button').forEach(b => b.setAttribute('aria-pressed', String(npModo(v, b.dataset.livello) === b.dataset.modo)));
+  });
 }
 
 // Stessa regola di notifModoEffettivo in sw.js (muta/suono + ore di quiete).
@@ -8132,7 +8363,7 @@ async function npProva(v) {
     return;
   }
   if (Notification.permission !== 'granted') {
-    npSetStatus('warn', 'Per provare, attiva prima le notifiche con il pulsante «Attiva Notifiche Push».');
+    npSetStatus('warn', 'Per provare, attiva prima le notifiche.');
     return;
   }
   const l = v.livelli.find(x => npModo(v, x) !== 'NO');
@@ -8169,10 +8400,9 @@ async function npCommit(sync) {
   if (sync) npScheduleSync();
 }
 
-function npInitEvents() {
-  if (npEventsReady) return;
-  npEventsReady = true;
-  const box = document.getElementById('np-content');
+function npInitEvents(box, ridisegna) {
+  if (box.dataset.pronto) return;
+  box.dataset.pronto = '1';
   box.addEventListener('click', e => {
     const b = e.target.closest('button');
     if (!b) return;
@@ -8197,14 +8427,14 @@ function npInitEvents() {
         break;
       default: return;
     }
-    npRender();
+    ridisegna();
     npCommit(true);
   });
   // Le ore di quiete le applica solo il service worker: niente invio al server.
   box.addEventListener('change', e => {
     const t = e.target;
     const min = s => { const [h, m] = s.split(':').map(Number); return h * 60 + m; };
-    if (t.id === 'np-quiete') { npPrefs.quiete = t.checked; npRender(); }
+    if (t.id === 'np-quiete') { npPrefs.quiete = t.checked; ridisegna(); }
     else if (t.id === 'np-rosso') npPrefs.rossoSempre = t.checked;
     else if (t.id === 'np-quiete-da' && t.value) npPrefs.quieteDa = min(t.value);
     else if (t.id === 'np-quiete-a' && t.value) npPrefs.quieteA = min(t.value);
@@ -8215,7 +8445,7 @@ function npInitEvents() {
 
 async function openNotifPrefs() {
   await npLoad();
-  npInitEvents();
+  npInitEvents(document.getElementById('np-content'), npRender);
   npRender();
   npStatusIniziale();
   document.getElementById('notif-prefs-modal').classList.add('open');
@@ -8810,11 +9040,11 @@ function radarSetOpacity(pct) {
 }
 
 function radarPositionOpacityBar() {
-  const phoneBtn = document.getElementById('contacts-menu-toggle');
+  const tools = document.querySelector('.top-left-tools');
   const fab = document.querySelector('.fab-container');
   const bar = document.getElementById('radar-opacity-bar');
-  if (!phoneBtn || !fab || !bar) return;
-  const top = phoneBtn.getBoundingClientRect().bottom + 16;
+  if (!tools || !fab || !bar) return;
+  const top = tools.getBoundingClientRect().bottom + 16;
   const bottom = window.innerHeight - fab.getBoundingClientRect().top + 16;
   bar.style.top = top + 'px';
   bar.style.bottom = bottom + 'px';

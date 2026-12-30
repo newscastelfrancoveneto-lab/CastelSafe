@@ -489,10 +489,13 @@
   </div>
   <div class="sep" id="lSep">oppure</div>
   <div id="lCoc">
-  <label for="pwd">Password COC</label>
+  <label for="utente">COC: utente (la tua mail)</label>
+  <input id="utente" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" enterkeyhint="next">
+  <label for="pwd" style="display:block;margin:12px 0 4px">Password</label>
   <div class="pw"><input id="pwd" type="password" autocomplete="current-password" enterkeyhint="go"><button type="button" class="pen occhio" aria-label="Mostra la password" aria-pressed="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
   <button type="button" id="cocLogin" class="light">Entra come COC</button>
   </div>
+  <p id="lAccount" hidden>Sei del COC? <a href="../../account.html">Entra dal tuo account</a></p>
   <p class="err" id="loginErr" role="alert"></p>
 </form>
 <div id="scanner" role="dialog" aria-modal="true" aria-label="Leggi il QR code" hidden>
@@ -730,7 +733,9 @@ const STATI = {
   trasferimento: ['In trasferimento', '#2563eb'], fuori: ['Fuori servizio', '#94a3b8'],
 };
 // ogni scheda tiene il suo login (un invito aperto in un'altra scheda non lo sostituisce); una scheda nuova riprende l'ultimo
-let token = sessionStorage.getItem('squadre-token') || localStorage.getItem('squadre-token');
+// altrimenti vale l'accesso fatto nella pagina Account di CastelSafe (super admin in questa scheda, o account personale)
+const tokenAccount = () => { try { return sessionStorage.getItem('closure_admin_token') || JSON.parse(localStorage.getItem('castelsafe-account'))?.token || null; } catch { return null; } };
+let token = sessionStorage.getItem('squadre-token') || localStorage.getItem('squadre-token') || tokenAccount();
 let state = null, map, markers = L.layerGroup(), addingBase = false, addingSede = false;
 let tab = localStorage.getItem('squadre-tab') || 'segn', vistaMappa = false;
 const tabMappa = () => `<button role="tab" class="solo-mobile" aria-selected="${vistaMappa}" data-act="tab" data-id="mappa">${ico('mappa')}Mappa</button>`;
@@ -780,6 +785,11 @@ $('logoutBtn').innerHTML = ico('esci') + 'Esci';
 const GH = location.hostname.endsWith('github.io');
 const API = GH ? 'https://andrea.tail04be23.ts.net/squadre/api/' : 'api/';
 if (GH) document.querySelectorAll('a[href="CastelSafe/"]').forEach((a) => { a.href = '../../'; });
+// aperta da un'altra pagina di CastelSafe: "Torna" riporta lì, non sempre alla mappa
+document.querySelectorAll('#csBtn, #loginBack a').forEach((a) => a.addEventListener('click', (e) => {
+  if (!document.referrer.startsWith(location.origin + '/') || document.referrer.split('#')[0] === location.href.split('#')[0]) return;
+  e.preventDefault(); history.back();
+}));
 async function api(method, path, body) {
   const r = await fetch(API + path, {
     method, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (token || '') },
@@ -800,11 +810,13 @@ async function login(body) {
   } catch (e) { $('loginErr').textContent = e.message; }
 }
 // sul computer accede quasi sempre il COC: il suo accesso va in cima ed è il pulsante principale (sul telefono prima il QR delle squadre)
-if (matchMedia('(min-width: 761px)').matches) {
+// sul sito il COC entra dalla pagina Account; il modulo resta solo nella copia servita dal Raspberry, che funziona anche senza Internet
+if (location.pathname.includes('/squadre/static/')) { $('lCoc').hidden = $('lSep').hidden = true; $('lAccount').hidden = false; }
+else if (matchMedia('(min-width: 761px)').matches) {
   $('login').insertBefore($('lCoc'), $('lSq')); $('login').insertBefore($('lSep'), $('lSq'));
   $('cocLogin').classList.remove('light'); $('qrScan').classList.add('light');
 }
-$('login').onsubmit = (e) => { e.preventDefault(); document.activeElement === $('pwd') ? login({ password: $('pwd').value }) : login({ codice: $('codice').value }); };
+$('login').onsubmit = (e) => { e.preventDefault(); ['pwd', 'utente'].includes(document.activeElement?.id) ? loginAccount() : login({ codice: $('codice').value }); };
 
 // QR d'invito: dal vivo con la fotocamera (solo su HTTPS: da http si passa alla versione sicura); la foto resta di riserva
 const caricaJsQR = () => window.jsQR ? Promise.resolve() : new Promise((ok, ko) => {
@@ -887,7 +899,23 @@ $('qrFile').onchange = async () => {
     login({ codice });
   } catch (e) { $('loginErr').textContent = e.message; }
 };
-$('cocLogin').onclick = () => login({ password: $('pwd').value });
+// COC: stesso login dell'app e del sito, con la funzione COC attivata dal super admin
+async function loginAccount() {
+  if ($('cocLogin').disabled) return;
+  $('loginErr').textContent = ''; $('cocLogin').disabled = true;
+  try {
+    const r = await fetch((GH ? 'https://andrea.tail04be23.ts.net' : 'pi') + '/api/utenti/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ utente: $('utente').value.trim(), password: $('pwd').value }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(typeof d.detail === 'string' ? d.detail : 'Accesso non riuscito: riprova.');
+    // salvato come fa account.html: sul sito vale anche per le altre pagine
+    if (d.tipo === 'admin') sessionStorage.setItem('closure_admin_token', d.token);
+    else localStorage.setItem('castelsafe-account', JSON.stringify({ token: d.token, email: d.utente.email, nome: d.utente.nome, funzioni: d.utente.funzioni }));
+    token = d.token; $('pwd').value = '';
+    await start();
+  } catch (e) { $('loginErr').textContent = e instanceof TypeError ? 'Server non raggiungibile: controlla la connessione.' : e.message; }
+  $('cocLogin').disabled = false;
+}
+$('cocLogin').onclick = loginAccount;
 // occhio: mostra/nasconde la password
 const OCCHIO = ['<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>',
   '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24M1 1l22 22"/>'];
@@ -906,7 +934,15 @@ function logout() {
   token = null; editing = null; state = null; closeWizard(); closeSheet();
   $('app').classList.remove('on'); $('login').hidden = $('loginBack').hidden = false; $('logoutBtn').hidden = $('csBtn').hidden = true; document.querySelector('header').classList.remove('dentro'); $('cocInfo').innerHTML = '';
 }
-$('logoutBtn').onclick = logout;
+$('logoutBtn').onclick = () => {
+  if (token && token === tokenAccount()) { // si esce dall'account, altrimenti ricaricando la pagina si rientrerebbe da soli
+    if (!confirm('Uscire dal tuo account? Vale anche per le altre pagine di CastelSafe.')) return;
+    const admin = sessionStorage.getItem('closure_admin_token') === token;
+    fetch((GH ? 'https://andrea.tail04be23.ts.net' : 'pi') + `/api/${admin ? 'admin' : 'utenti'}/logout`, { method: 'POST', headers: { Authorization: 'Bearer ' + token } }).catch(() => {});
+    if (admin) sessionStorage.removeItem('closure_admin_token'); else localStorage.removeItem('castelsafe-account');
+  }
+  logout();
+};
 let a11y = JSON.parse(localStorage.getItem('squadre-a11y') || '{}');
 function applicaA11y() {
   document.documentElement.style.fontSize = ['100%', '115%', '130%'][a11y.testo || 0];
@@ -2384,7 +2420,7 @@ document.addEventListener('drop', (e) => {
 const invite = new URLSearchParams(location.search).get('codice');
 if (new URLSearchParams(location.search).has('scan')) { history.replaceState(null, '', location.pathname); if (!token) apriScanner(); }
 if (invite) { history.replaceState(null, '', location.pathname); login({ codice: invite }); }
-else if (token) start().catch(logout);
+else if (token) start().catch((e) => { const account = token === tokenAccount(); logout(); if (account && !/funzione COC/.test(e.message)) $('loginErr').textContent = e.message; }); // senza COC si può comunque entrare come squadra
 // aggiornamento periodico: mai mentre qualcosa è in modifica o si sta scrivendo
 let popupAperto = false; // un riquadro della mappa aperto non va chiuso dall'aggiornamento
 const refresh = () => {

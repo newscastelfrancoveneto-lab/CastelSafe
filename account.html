@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#8d021f">
+<title>Account · CastelSafe</title>
+<script src="indietro.js"></script>
+<script>
+    // iPhone: stessa grafica dell'app (iphone.js). ?iphone la mostra anche sul computer, finché la scheda resta aperta.
+    (function () {
+      var h = document.documentElement, si = /iPhone|iPod/.test(navigator.userAgent), s;
+      try { if (/[?&]iphone\b/.test(location.search)) sessionStorage.setItem('iphone', '1'); si = si || sessionStorage.getItem('iphone'); } catch (e) {}
+      if (!si) return;
+      h.classList.add('iphone');
+      s = document.createElement('script'); s.src = 'iphone.js'; s.onerror = function () { h.classList.remove('iphone'); }; document.head.appendChild(s);
+    })();
+  </script>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  :root { --primary: #8d021f; --primary-light: #fce8ec; --ink: #1e293b; --muted: #526077; --line: #e2e8f0; --danger: #b91c1c; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: #f1f5f9; color: var(--ink); font: 1rem/1.5 'Inter', 'Segoe UI', system-ui, Arial, sans-serif; }
+  :focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+  header { position: sticky; top: 0; z-index: 1100; display: flex; align-items: center; gap: 12px; background: var(--primary); color: #fff;
+    padding: max(10px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 10px max(12px, env(safe-area-inset-left)); }
+  header a { color: #fff; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; flex: none; }
+  header a:hover { background: rgba(255,255,255,.15); } header :focus-visible { outline-color: #fff; }
+  h1 { font-size: 1.2rem; line-height: 1.25; margin: 0; } header p { margin: 0; font-size: .85rem; opacity: .9; }
+  h2 { font-size: .95rem; margin: 22px 4px 8px; color: var(--muted); } h3 { font-size: 1.05rem; margin: 0; }
+  main { max-width: 680px; margin: 0 auto; padding: 16px 16px max(32px, env(safe-area-inset-bottom)); }
+  svg { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .card { background: #fff; border-radius: 16px; padding: 16px; margin-bottom: 12px; box-shadow: 0 1px 4px rgba(15,23,42,.08); }
+  .card.lista { padding: 0; overflow: hidden; }
+  .voce { display: flex; align-items: center; gap: 14px; padding: 14px 16px; color: inherit; text-decoration: none; border-top: 1px solid var(--line); min-height: 60px; }
+  .voce:first-child { border-top: 0; } .voce:hover { background: #f8fafc; } .voce svg { color: var(--primary); } .voce span { flex: 1; } .voce small { display: block; color: var(--muted); font-size: .85rem; }
+  .testa { display: flex; align-items: center; gap: 12px; } .testa > div { flex: 1; min-width: 0; overflow-wrap: anywhere; } .testa > svg { color: var(--primary); }
+  .muto { color: var(--muted); font-size: .9rem; margin: 6px 0; } .err { color: var(--danger); font-weight: 600; margin: 10px 0 0; } .err:empty { display: none; }
+  .testo { margin: 6px 0; white-space: pre-wrap; overflow-wrap: anywhere; } .nuovi { color: var(--primary); font-weight: 700; margin: 8px 0 0; }
+  .tag { font-size: .78rem; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: #e2e8f0; color: #475569; white-space: nowrap; }
+  .tag.confermata { background: #fef3c7; color: #92400e; } .tag.risolta { background: #dcfce7; color: #166534; } .tag.scartata, .tag.bloccato { background: #fee2e2; color: #991b1b; }
+  button, .btn { font: inherit; font-weight: 600; min-height: 44px; padding: 8px 16px; border-radius: 12px; border: 1px solid #cbd5e1; background: #fff; color: var(--ink); cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; }
+  button:hover, .btn:hover { background: #f8fafc; } button:disabled { opacity: .5; cursor: default; }
+  .pri { background: var(--primary); border-color: var(--primary); color: #fff; } .pri:hover { background: #6b0117; }
+  .link { border-color: transparent; background: none; color: var(--primary); padding: 8px; } .link.rosso { color: var(--danger); }
+  .largo { width: 100%; margin-top: 10px; } .riga { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; } .tra { justify-content: space-between; }
+  label { display: block; font-weight: 600; margin: 12px 0 4px; } .aiuto { font-weight: 400; color: var(--muted); font-size: .85rem; margin: 4px 0 0; }
+  input, textarea { width: 100%; font: inherit; padding: 10px 12px; border: 1px solid #94a3b8; border-radius: 10px; background: #fff; color: inherit; min-height: 46px; } textarea { resize: vertical; }
+  fieldset { border: 0; padding: 0; margin: 0; } legend { font-weight: 600; padding: 0 0 6px; }
+  .tipi { display: flex; flex-wrap: wrap; gap: 8px; } .tipi label { margin: 0; font-weight: 500; position: relative; }
+  .tipi input { position: absolute; opacity: 0; inset: 0; min-height: 0; cursor: pointer; } .tipi span { display: flex; align-items: center; min-height: 44px; padding: 8px 14px; border: 1px solid #94a3b8; border-radius: 999px; }
+  .tipi input:checked + span { background: var(--primary); border-color: var(--primary); color: #fff; } .tipi input:focus-visible + span { outline: 3px solid var(--primary); outline-offset: 2px; }
+  .funz { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0; min-height: 44px; font-weight: 400; } .funz input { width: 24px; height: 24px; min-height: 0; accent-color: var(--primary); flex: none; }
+  .mappa { position: relative; height: calc(100dvh - 260px); min-height: 260px; border-radius: 16px; overflow: hidden; } #punto { position: absolute; inset: 0; z-index: 0; }
+  .mappa > svg { position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -42px 0 0 -22px; z-index: 1; pointer-events: none; fill: var(--primary); stroke: #fff; stroke-width: 1.2; }
+  .mappa > button { position: absolute; top: 12px; right: 12px; z-index: 1; }
+  .anteprima { display: block; max-width: 100%; max-height: 220px; border-radius: 12px; margin-top: 8px; }
+  .chat { display: flex; flex-direction: column; gap: 8px; padding-bottom: 12px; } .msg { max-width: 85%; align-self: flex-start; } .msg.mio { align-self: flex-end; text-align: right; }
+  .msg > div { display: inline-block; text-align: left; background: #fff; border-radius: 16px; padding: 10px 14px; white-space: pre-wrap; overflow-wrap: anywhere; box-shadow: 0 1px 3px rgba(15,23,42,.08); }
+  .msg.mio > div { background: var(--primary-light); } .msg small { display: block; color: var(--muted); font-size: .78rem; padding: 2px 6px; }
+  .scrivi { position: sticky; bottom: 0; background: #f1f5f9; padding: 8px 0 max(12px, env(safe-area-inset-bottom)); } .scrivi .riga { flex-wrap: nowrap; align-items: flex-end; margin: 0; } .scrivi textarea { flex: 1; resize: none; }
+  dialog { border: 0; border-radius: 16px; padding: 20px; width: min(520px, calc(100vw - 32px)); color: inherit; } dialog::backdrop { background: rgba(15,23,42,.55); } dialog img { max-width: 100%; border-radius: 12px; }
+  @media (max-width: 480px) { input, textarea { font-size: 16px; } }
+</style>
+</head>
+<body>
+<header>
+  <a id="indietro" data-indietro href="./" aria-label="Indietro"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg></a>
+  <div><h1 id="titolo">Account</h1><p id="sotto"></p></div>
+</header>
+<main id="pagina" aria-live="off"></main>
+<dialog id="finestra"></dialog>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
+<script>
+const SERVER = 'https://andrea.tail04be23.ts.net';
+// Stesse chiavi in index.html, admin.html e squadre/static/index.html: l'account resta su questo browser, il super admin solo in questa scheda.
+const CHIAVE = 'castelsafe-account', CHIAVE_ADMIN = 'closure_admin_token', CHIAVE_CODICE = 'castelsafe-codice';
+const TIPI = { strada: 'Strada allagata', albero: 'Albero o ramo caduto', ostacolo: 'Buca o ostacolo', frana: 'Frana o smottamento', altro: 'Altro' }; // come TIPI in segnalazioni.py
+const STATI = { nuova: 'da controllare', confermata: 'confermata', risolta: 'risolta', scartata: 'non confermata' };
+const ICONE = {
+  persona: '<circle cx="12" cy="7" r="4"/><path d="M20 21a8 8 0 0 0-16 0"/>', pericolo: '<path d="M12 3l10 18H2zM12 10v5M12 18v.5"/>', scudo: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+  squadre: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+  chiusura: '<circle cx="12" cy="12" r="10"/><path d="M5 12h14"/>', campana: '<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/>', battito: '<path d="M3 12h4l3-8 4 16 3-8h4"/>',
+  pin: '<path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>', freccia: '<path d="M9 18l6-6-6-6"/>',
+};
+const $ = (id) => document.getElementById(id);
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const ico = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONE[k]}</svg>`;
+const quando = (t) => t ? new Date(t * 1000).toLocaleString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'mai';
+const pagina = $('pagina'), finestra = $('finestra');
+
+// ---------- sessione e rete ----------
+function leggi(chiave) { try { return JSON.parse(localStorage.getItem(chiave)); } catch { return null; } }
+let conto = leggi(CHIAVE);
+const admin = () => sessionStorage.getItem(CHIAVE_ADMIN);
+const gettone = () => admin() || conto?.token;                       // per gestire
+const puo = (f) => !!admin() || !!conto?.funzioni.includes(f);
+function salvaConto(c) { conto = c; if (c) localStorage.setItem(CHIAVE, JSON.stringify(c)); else localStorage.removeItem(CHIAVE); }
+const daServer = (u, token) => ({ token, email: u.email, nome: u.nome, funzioni: u.funzioni });
+
+async function api(metodo, percorso, corpo, token) {
+  let r;
+  try {
+    r = await fetch(SERVER + percorso, { method: metodo, cache: 'no-store', body: corpo && JSON.stringify(corpo),
+      headers: { ...(corpo && { 'Content-Type': 'application/json' }), ...(token && { Authorization: 'Bearer ' + token }) } });
+  } catch { throw new Error('Server non raggiungibile: controlla la connessione e riprova.'); }
+  const dati = await r.json().catch(() => ({}));
+  if (r.ok) return dati;
+  if (r.status === 401 && token) { // sessione scaduta o chiusa altrove
+    if (token === admin()) sessionStorage.removeItem(CHIAVE_ADMIN);
+    if (token === conto?.token) salvaConto(null);
+    mostra();
+    throw new Error('Sessione scaduta: entra di nuovo.');
+  }
+  throw new Error(typeof dati.detail === 'string' ? dati.detail : dati.errore || `Errore del server (${r.status})`);
+}
+const mio = (m, p, c) => api(m, p, c, conto?.token);
+const gestione = (m, p, c) => api(m, p, c, gettone());
+
+/** Esegue un'azione tenendo fermo il pulsante; l'errore finisce in [dove]. */
+async function prova(btn, dove, azione) {
+  if (btn?.disabled) return;
+  if (btn) btn.disabled = true;
+  if (dove) dove.textContent = '';
+  try { await azione(); } catch (e) { if (dove?.isConnected) dove.textContent = e.message; else alert(e.message); } finally { if (btn) btn.disabled = false; }
+}
+
+// ---------- pagine ----------
+let turno = 0, timer = null; // [turno] scarta le risposte arrivate dopo aver cambiato pagina
+function testata(titolo, sotto, indietro) { $('titolo').textContent = titolo; $('sotto').textContent = sotto; $('indietro').href = indietro; document.title = `${titolo} · CastelSafe`; }
+function mostra() {
+  turno++; clearInterval(timer); if (finestra.open) finestra.close();
+  const [dove, ...resto] = location.hash.slice(1).split('/');
+  if (/^\d{6}$/.test(dove)) { // codice arrivato dal pulsante della mail: non resta nell'indirizzo
+    history.replaceState(null, '', location.pathname); codiceMail = dove; return mostra();
+  }
+  window.scrollTo(0, 0);
+  if (dove === 'segnala') return paginaSegnala();
+  if (dove === 'chat') return paginaChat(resto[0] === 'mia', resto[1]);
+  if (dove === 'segnalazioni') return puo('segnalazioni') ? paginaGestione() : paginaConto('Per questa pagina serve la funzione Gestione segnalazioni.');
+  if (dove === 'utenti') return admin() ? paginaUtenti() : paginaConto('Questa pagina è solo per il super admin.');
+  paginaConto('', dove === 'crea' ? 'crea' : undefined); // #crea: dalla guida iniziale
+}
+const voce = (href, icona, titolo, sotto) => `<a class="voce" href="${href}">${ico(icona)}<span>${titolo}<small>${sotto}</small></span>${ico('freccia')}</a>`;
+
+function paginaConto(avviso = '', modo) {
+  testata('Account', 'Accesso, segnalazioni e squadre', './');
+  const funzioni = [
+    puo('segnalazioni') && voce('#segnalazioni', 'pericolo', 'Gestione segnalazioni', 'Controlla quelle inviate dai cittadini'),
+    puo('chiusure') && voce('admin.html#chiusure', 'chiusura', 'Chiusure', 'Strade e aree chiuse sulla mappa'),
+    puo('messaggi') && voce('admin.html#messaggi', 'campana', 'Messaggi', 'Notifica a tutti gli iscritti'),
+    puo('coc') && voce('squadre/static/', 'scudo', 'COC', 'Gestione emergenze'),
+    admin() && voce('#utenti', 'persona', 'Utenti', 'Funzioni, blocchi e registro'),
+    admin() && voce('admin.html#diagnostica', 'battito', 'Diagnostica', 'Stazioni, sensori e Raspberry'),
+  ].filter(Boolean).join('');
+  pagina.innerHTML = `
+    ${avviso && `<div class="card"><p class="err" style="margin:0">${esc(avviso)}</p></div>`}
+    ${admin() ? `<div class="card"><div class="testa">${ico('scudo')}<div><h3>Super admin</h3><p class="muto" style="margin:0">Solo in questa scheda del browser</p></div><button class="link" data-a="esci-admin">Esci</button></div></div>` : ''}
+    ${conto ? `<div class="card"><div class="testa">${ico('persona')}<div><h3>${esc(conto.nome || conto.email)}</h3>${conto.nome ? `<p class="muto" style="margin:0">${esc(conto.email)}</p>` : ''}</div><button class="link" data-a="esci">Esci</button></div>
+      ${conto.nome ? '' : '<p class="muto">Aggiungi il tuo nome: serve all\'amministratore per riconoscerti e compare nel diario del COC.</p>'}
+      <p class="err" id="err" role="alert"></p>
+      <div class="riga tra"><button class="link" data-a="nome">${conto.nome ? 'Cambia nome' : 'Aggiungi il nome'}</button><button class="link rosso" data-a="cancella">Cancella account</button></div></div>
+      <div class="card lista">${voce('#segnala', 'pericolo', 'Le tue segnalazioni', 'Stato, messaggi e nuova segnalazione')}</div>` : ''}
+    ${conto || admin() ? (funzioni ? `<h2>Le tue funzioni</h2><div class="card lista">${funzioni}</div>` : '') : '<div class="card" id="accesso"></div>'}
+    <h2>Squadre</h2><div class="card lista">${voce('squadre/static/', 'squadre', 'Entra come squadra', 'Con il QR o il codice ricevuto dal COC')}</div>
+    <h2>Dati e privacy</h2><div class="card"><p class="muto" style="margin:0">La mappa e le allerte si usano senza account. Se lo crei, sul server restano la mail, il nome, la password cifrata, la data dell'ultimo accesso e le funzioni attive;
+      se ne hai, anche cosa modifichi o invii con quelle. Restano anche le segnalazioni che invii. Puoi cancellare l'account quando vuoi.</p></div>`;
+  if ($('accesso')) modulo($('accesso'), modo);
+}
+
+// ---------- accesso, nuovo account, password dimenticata ----------
+let codiceMail = '';
+/** La richiesta del codice si ricorda per 10 minuti: il pulsante della mail apre una scheda nuova. */
+function codiceChiesto() { const c = leggi(CHIAVE_CODICE); return c && c.scade > Date.now() ? c : null; }
+function modulo(box, modo = 'entra', messaggio = '') {
+  const c = codiceChiesto();
+  if (c && modo === 'entra' && !messaggio) modo = c.modo;
+  const chiesto = c?.modo === modo ? c : null, entra = modo === 'entra', crea = modo === 'crea';
+  if (codiceMail && !chiesto) { messaggio = 'Codice scaduto, o chiesto da un altro dispositivo: scrivilo nella pagina dove l\'hai chiesto.'; codiceMail = ''; }
+  box.innerHTML = `<form>
+    <h3>${entra ? 'Entra' : crea ? 'Crea account' : 'Password dimenticata'}</h3>
+    ${entra ? '' : `<p class="muto">${chiesto ? `Codice inviato a ${esc(chiesto.email)}. Vale 10 minuti: se non lo vedi, guarda nello spam.` : `Ti mandiamo un codice via mail, poi scegli la ${crea ? '' : 'nuova '}password.`}</p>`}
+    ${crea && !chiesto ? '<label for="fNome">Nome e cognome</label><input id="fNome" autocomplete="name" maxlength="80" required>' : ''}
+    ${chiesto ? `<input type="hidden" autocomplete="username" value="${esc(chiesto.email)}"><label for="fCodice">Codice di 6 cifre</label><input id="fCodice" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" title="6 cifre" value="${codiceMail}" required>`
+      : `<label for="fUtente">${entra ? 'Utente (la tua mail)' : 'Mail'}</label><input id="fUtente" ${entra ? 'inputmode="email"' : 'type="email"'} autocomplete="username" autocapitalize="none" spellcheck="false" required>`}
+    ${entra || chiesto ? `<label for="fPassword">${entra || crea ? 'Password' : 'Nuova password'}</label><input id="fPassword" type="password" autocomplete="${entra ? 'current' : 'new'}-password" maxlength="128" ${entra ? '' : 'minlength="10" aria-describedby="fAiuto"'} required>
+      ${entra ? '' : '<p class="aiuto" id="fAiuto">Almeno 10 caratteri.</p>'}
+      <label class="funz" style="justify-content:flex-start"><input type="checkbox" id="fVedi"> Mostra la password</label>` : ''}
+    <p class="err" role="alert">${esc(messaggio)}</p>
+    <button class="pri largo">${entra ? 'Entra' : !chiesto ? 'Inviami il codice' : crea ? 'Crea account' : 'Cambia password'}</button>
+    ${entra ? '<button type="button" class="largo" data-m="crea">Crea account</button><button type="button" class="link largo" data-m="dimenticata">Password dimenticata?</button>'
+      : `<div class="riga tra"><button type="button" class="link" data-m="entra">Torna all'accesso</button>${chiesto ? '<button type="button" class="link" data-m="altro">Invia di nuovo</button>' : ''}</div>`}
+  </form>`;
+  codiceMail = '';
+  const form = box.firstElementChild, errore = form.querySelector('.err'), btn = form.querySelector('.pri');
+  if ($('fVedi')) $('fVedi').onchange = (e) => { $('fPassword').type = e.target.checked ? 'text' : 'password'; };
+  const chiedi = async (email, nome) => {
+    const r = await api('POST', '/api/utenti/codice', { email });
+    localStorage.setItem(CHIAVE_CODICE, JSON.stringify({ richiesta: r.richiesta, email, nome, modo, scade: Date.now() + r.minuti * 60000 }));
+    modulo(box, modo); $('fCodice')?.focus();
+  };
+  form.querySelectorAll('[data-m]').forEach((b) => { b.onclick = () => {
+    if (b.dataset.m === 'altro') return prova(b, errore, () => chiedi(chiesto.email, chiesto.nome));
+    localStorage.removeItem(CHIAVE_CODICE); modulo(box, b.dataset.m);
+  }; });
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    prova(btn, errore, async () => {
+      if (!entra && !chiesto) return chiedi($('fUtente').value.trim(), $('fNome')?.value.trim() || '');
+      const r = entra ? await api('POST', '/api/utenti/login', { utente: $('fUtente').value.trim(), password: $('fPassword').value })
+        : await api('POST', '/api/utenti/password', { richiesta: chiesto.richiesta, codice: $('fCodice').value, password: $('fPassword').value, nome: chiesto.nome });
+      localStorage.removeItem(CHIAVE_CODICE);
+      if (r.tipo === 'admin') sessionStorage.setItem(CHIAVE_ADMIN, r.token); else salvaConto(daServer(r.utente, r.token));
+      mostra();
+    });
+  };
+}
+
+// ---------- foto ----------
+/** Foto al massimo di 1600 px, ridisegnata da zero: posizione, data e modello del telefono non restano nel file. Restituisce un data URL. */
+async function riduci(file) {
+  let img;
+  try { img = await createImageBitmap(file); } catch { throw new Error('Questa foto non si apre: provane un\'altra.'); }
+  const k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); img.close();
+  return c.toDataURL('image/jpeg', .8);
+}
+const soloDati = (url) => url.slice(url.indexOf(',') + 1);
+function campoFoto(box, onFoto, errore) {
+  box.innerHTML = `<label for="fFoto">Foto (facoltativa)</label><p class="aiuto">La vede solo chi controlla le segnalazioni. Non esporti a pericoli per scattarla.</p>
+    <input type="file" id="fFoto" accept="image/*" style="margin-top:6px"><div></div>`;
+  const input = box.querySelector('input'), sotto = box.lastElementChild;
+  const togli = () => { input.value = ''; sotto.innerHTML = ''; onFoto(null); };
+  input.onchange = () => { const f = input.files[0]; if (!f) return togli(); prova(input, errore, async () => {
+    onFoto(null); sotto.innerHTML = '';
+    let url; try { url = await riduci(f); } catch (e) { togli(); throw e; }
+    onFoto(url); sotto.innerHTML = `<img class="anteprima" src="${url}" alt="Foto allegata"><button type="button" class="link">Togli</button>`; sotto.querySelector('button').onclick = togli;
+  }); };
+}
+async function vediFoto(id) {
+  const { jpeg } = await gestione('GET', `/api/segnalazioni/${id}/foto`);
+  finestra.innerHTML = `<img src="data:image/jpeg;base64,${esc(jpeg)}" alt="Foto della segnalazione"><button class="largo" data-chiudi>Chiudi</button>`;
+  finestra.showModal();
+}
+
+// ---------- segnalazioni di chi scrive ----------
+const anteprimaChat = (c) => !c ? '' : `${c.nuovi ? `<p class="nuovi">${c.nuovi === 1 ? '1 messaggio nuovo' : `${c.nuovi} messaggi nuovi`}</p>` : ''}<p class="muto">Chat: «${esc(c.testo || 'foto')}»</p>`;
+const testaScheda = (s) => `<div class="testa">${ico('pericolo')}<div><h3>${esc(TIPI[s.tipo] || TIPI.altro)}</h3><p class="muto" style="margin:0">${quando(s.creata)}</p></div><span class="tag ${esc(s.stato)}">${esc(STATI[s.stato])}</span></div>`;
+const SOCCORSO = '<div class="card"><p class="err" style="margin:0">Qualcuno è in pericolo? Chiama il <a href="tel:112" style="color:inherit">112</a></p><p class="muto" style="margin-bottom:0">Le segnalazioni non vengono lette subito: non servono a chiedere soccorso.</p></div>';
+
+async function paginaSegnala(inviata = false) {
+  testata('Segnala', 'Strade allagate, alberi caduti, ostacoli', '#');
+  if (!conto) {
+    pagina.innerHTML = `${SOCCORSO}<div class="card"><h3>Serve un account</h3><p class="muto" style="margin-bottom:0">Bastano nome, mail e password. Così chi controlla sa da chi arriva la segnalazione; sulla mappa il tuo nome non compare.</p></div><div class="card" id="accesso"></div>`;
+    return modulo($('accesso'));
+  }
+  pagina.innerHTML = `${SOCCORSO}${inviata ? '<div class="card" role="status"><h3>Segnalazione inviata, grazie</h3><p class="muto" style="margin-bottom:0">Compare sulla mappa solo dopo il controllo. Qui sotto ne segui lo stato.</p></div>' : ''}
+    ${conto.funzioni.includes('segnala') ? '<button class="pri largo" data-a="nuova" style="margin:0 0 12px">Nuova segnalazione</button>' : '<p class="muto">L\'invio delle segnalazioni non è attivo sul tuo account.</p>'}<p class="err" id="err" role="alert"></p><div id="mie"></div>`;
+  const t = turno;
+  try {
+    const mie = await mio('GET', '/api/segnalazioni/mie');
+    if (t !== turno || !$('mie') || !mie.length) return;
+    $('mie').innerHTML = `<h2>Le tue segnalazioni</h2><p class="muto" style="margin:0 4px 8px">Quelle chiuse spariscono da qui dopo 7 giorni.</p>` + mie.map((s) => `<div class="card">${testaScheda(s)}
+      ${s.indirizzo ? `<p class="muto">${esc(s.indirizzo)}</p>` : ''}${s.testo ? `<p class="testo">${esc(s.testo)}</p>` : ''}${s.chat ? `${anteprimaChat(s.chat)}<a class="btn" href="#chat/mia/${esc(s.id)}">Apri chat</a>` : ''}</div>`).join('');
+  } catch (e) { if (t === turno && $('err')) $('err').textContent = e.message; }
+}
+
+function sceltaPunto(punto) {
+  if (!window.L) return alert('Mappa non disponibile: controlla la connessione e ricarica la pagina.');
+  testata('Segnala', 'Dove si trova?', '#');
+  pagina.innerHTML = `<div class="mappa"><div id="punto"></div>${ico('pin')}<button id="qui" type="button">La mia posizione</button></div>
+    <p class="muto">Sposta la mappa finché il segnaposto è nel punto giusto.</p><p class="err" id="err" role="alert"></p><div class="riga"><button data-x>Annulla</button><button class="pri" style="flex:1" data-ok>È qui</button></div>`;
+  const m = L.map('punto', { zoomControl: false }).setView(punto || [45.6717, 11.9272], 16);
+  L.control.zoom({ position: 'bottomleft' }).addTo(m);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap', maxZoom: 19 }).addTo(m);
+  m.on('locationerror', () => { $('err').textContent = 'Posizione non disponibile: controlla il permesso del browser oppure sposta la mappa.'; });
+  $('qui').onclick = () => m.locate({ setView: true, maxZoom: 17, enableHighAccuracy: true });
+  pagina.querySelector('[data-x]').onclick = () => mostra();
+  pagina.querySelector('[data-ok]').onclick = () => { const c = m.getCenter(); m.remove(); datiSegnalazione(c.lat, c.lng); };
+}
+async function indirizzo(lat, lon) {
+  const a = (await (await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&accept-language=it&lat=${lat}&lon=${lon}`)).json()).address || {};
+  return [[a.road || a.pedestrian || a.square, a.house_number].filter(Boolean).join(' '), a.city || a.town || a.village].filter(Boolean).join(', ').slice(0, 120);
+}
+function datiSegnalazione(lat, lon) {
+  testata('Segnala', 'Che cosa succede?', '#');
+  pagina.innerHTML = `${SOCCORSO}<form class="card"><fieldset><legend>Tipo</legend><div class="tipi">${Object.entries(TIPI).map(([k, v]) => `<label><input type="radio" name="tipo" value="${k}" required><span>${v}</span></label>`).join('')}</div></fieldset>
+    <label for="sTesto">Descrizione <span class="aiuto" id="sFac">(facoltativa)</span></label><textarea id="sTesto" rows="3" maxlength="500" aria-describedby="sAiuto"></textarea><p class="aiuto" id="sAiuto">Non scrivere nomi, telefoni o targhe: dopo il controllo la leggono tutti.</p>
+    <label for="sIndirizzo">Indirizzo</label><input id="sIndirizzo" maxlength="120">
+    <label for="sTelefono">Telefono <span class="aiuto">(facoltativo)</span></label><input id="sTelefono" type="tel" autocomplete="tel" maxlength="20" aria-describedby="sTelAiuto"><p class="aiuto" id="sTelAiuto">Se vuoi essere ricontattato. Lo vedono solo chi controlla le segnalazioni e, se serve, il COC.</p>
+    <div id="sFoto"></div><p class="err" role="alert"></p><button class="pri largo">Invia segnalazione</button><button type="button" class="link largo" data-x>Cambia il punto</button></form>`;
+  const form = pagina.querySelector('form'), errore = form.querySelector('.err'); let foto = null;
+  campoFoto($('sFoto'), (f) => { foto = f; }, errore);
+  indirizzo(lat, lon).then((v) => { if ($('sIndirizzo') && !$('sIndirizzo').value) $('sIndirizzo').value = v; }).catch(() => {}); // si può scrivere a mano
+  form.onchange = () => { const altro = form.tipo.value === 'altro'; $('sTesto').required = altro; $('sFac').hidden = altro; };
+  form.querySelector('[data-x]').onclick = () => sceltaPunto([lat, lon]);
+  form.onsubmit = (e) => { e.preventDefault(); prova(form.querySelector('.pri'), errore, async () => {
+    if ($('fFoto').disabled) throw new Error('Preparo la foto: riprova tra un attimo.');
+    await mio('POST', '/api/segnalazioni', { tipo: form.tipo.value, testo: $('sTesto').value.trim(), indirizzo: $('sIndirizzo').value.trim(), telefono: $('sTelefono').value.trim(), lat, lon, ...(foto && { foto: soloDati(foto) }) });
+    turno++; window.scrollTo(0, 0); paginaSegnala(true);
+  }); };
+}
+
+// ---------- chat ----------
+function paginaChat(mia, id) {
+  const indietro = mia ? '#segnala' : '#segnalazioni', chiama = mia ? mio : gestione, percorso = `/api/segnalazioni/${mia ? '' : 'gestione/'}${encodeURIComponent(id)}/chat`;
+  testata('Chat', '', indietro);
+  if (mia ? !conto : !puo('segnalazioni')) { paginaConto('Entra per leggere la chat.'); return; }
+  pagina.innerHTML = `<p class="muto">${mia ? 'Chi controlla le segnalazioni non risponde sempre subito. Se qualcuno è in pericolo chiama il 112.' : 'Chi ha segnalato riceve una notifica nell\'app e, se non legge, una mail. Il tuo nome non compare.'}</p>
+    <div class="chat" id="messaggi" role="log" aria-label="Messaggi"></div>
+    <form class="scrivi" hidden><div id="cFoto"></div><div class="riga"><textarea id="cTesto" rows="1" maxlength="500" placeholder="Scrivi un messaggio" aria-label="Messaggio"></textarea><button class="pri">Invia</button></div></form><p class="err" id="err" role="alert"></p><p class="muto" id="cChiusa" hidden>In questa chat non si può più scrivere.</p>`;
+  const t = turno, form = pagina.querySelector('form'); let visti = -1, foto = null;
+  const carica = async () => {
+    if (document.hidden) return;
+    try {
+      const c = await chiama('GET', percorso);
+      if (t !== turno) return;
+      testata(TIPI[c.tipo] || 'Chat', [c.nome, c.indirizzo].filter(Boolean).join(' · '), indietro);
+      const html = c.messaggi.map((m) => `<div class="msg ${m.mio ? 'mio' : ''}"><div>${esc(m.testo)}${m.foto ? (mia ? `${m.testo ? '\n' : ''}Foto inviata` : `<button class="link" data-a="foto" data-id="${esc(id)}">Vedi foto</button>`) : ''}</div><small>${!m.mio && mia ? 'CastelSafe · ' : ''}${quando(m.creato)}${m.mio && m.letto ? ' · letto' : ''}</small></div>`).join('');
+      if ($('messaggi').dataset.html !== html) { $('messaggi').innerHTML = html; $('messaggi').dataset.html = html; }
+      if (c.messaggi.length !== visti) { visti = c.messaggi.length; window.scrollTo(0, document.body.scrollHeight); }
+      form.hidden = !c.aperta; $('cChiusa').hidden = c.aperta;
+      const conFoto = mia && !c.foto; // una foto sola per segnalazione
+      if (conFoto && !$('cFoto').innerHTML) { $('cFoto').innerHTML = '<details><summary class="muto">Aggiungi una foto</summary><div></div></details>'; campoFoto($('cFoto').querySelector('div'), (f) => { foto = f; }, $('err')); }
+      if (!conFoto) { $('cFoto').innerHTML = ''; foto = null; }
+      if ($('err').dataset.rete) { $('err').textContent = ''; delete $('err').dataset.rete; }
+    } catch (e) { if (t === turno && $('err')) { $('err').textContent = e.message; $('err').dataset.rete = 1; } }
+  };
+  form.onsubmit = (e) => { e.preventDefault(); prova(form.querySelector('.pri'), $('err'), async () => {
+    const testo = $('cTesto').value.trim();
+    if (!testo && !foto) throw new Error('Scrivi il messaggio');
+    await chiama('POST', percorso, { testo, ...(foto && { foto: soloDati(foto) }) });
+    $('cTesto').value = ''; $('cFoto').innerHTML = ''; foto = null; await carica();
+  }); };
+  carica(); timer = setInterval(carica, 5000);
+}
+
+// ---------- gestione delle segnalazioni ----------
+let elenco = [], vediChiuse = false;
+const aperta = (s) => s.stato === 'nuova' || s.stato === 'confermata';
+function scheda(s) {
+  const b = (a, testo, classe = '') => `<button class="${classe}" data-a="${a}" data-id="${esc(s.id)}">${testo}</button>`, conf = s.stato === 'confermata';
+  return `<div class="card">${testaScheda(s)}${s.indirizzo ? `<p class="testo">${esc(s.indirizzo)}</p>` : ''}${s.testo ? `<p class="testo">${esc(s.testo)}</p>` : ''}
+    <p class="muto">Da ${esc([s.nome, s.email].filter(Boolean).join(' · ') || 'un account eliminato')}</p>${anteprimaChat(s.chat)}
+    ${s.scaduta ? '<p class="muto">Non è più sulla mappa: sono passati 7 giorni. Se il problema c\'è ancora, confermala di nuovo.</p>' : ''}
+    <div class="riga">${conf ? b('risolta', 'Risolta', 'pri') : ''}${b('conferma', conf ? 'Conferma di nuovo' : 'Conferma', conf ? '' : 'pri')}${aperta(s) ? b('scartata', 'Scarta') : ''}
+      ${s.telefono ? `<a class="btn" href="tel:${esc(s.telefono)}">Chiama ${esc(s.telefono)}</a>` : ''}
+      ${s.chat || (aperta(s) && s.email) ? `<a class="btn" href="#chat/gestione/${esc(s.id)}">${s.chat ? 'Apri chat' : 'Chiedi informazioni'}</a>` : ''}${s.foto ? b('foto', 'Vedi foto') : ''}
+      <a class="btn" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${+s.lat},${+s.lon}">Vedi il punto</a>
+      ${aperta(s) && puo('chiusure') ? `<a class="btn" href="admin.html#chiusure/${+s.lat}/${+s.lon}">Crea chiusura</a>` : ''}${aperta(s) && puo('coc') ? b('coc', 'Passa al COC') : ''}</div></div>`;
+}
+function disegnaGestione() {
+  const aperte = elenco.filter(aperta), chiuse = elenco.filter((s) => !aperta(s));
+  $('elenco').innerHTML = (aperte.map(scheda).join('') || '<p class="muto">Nessuna segnalazione aperta.</p>') + (chiuse.length ? `<details id="chiuse" ${vediChiuse ? 'open' : ''}>
+    <summary class="card"><b>Chiuse (${chiuse.length})</b><br><span class="muto">Risolte e scartate: si cancellano dopo 90 giorni</span></summary>${chiuse.map(scheda).join('')}</details>` : '');
+  if ($('chiuse')) $('chiuse').ontoggle = (e) => { vediChiuse = e.target.open; };
+}
+async function caricaGestione() {
+  const t = turno, l = await gestione('GET', '/api/segnalazioni/gestione');
+  if (t === turno && $('elenco')) { elenco = l; disegnaGestione(); }
+}
+function paginaGestione() {
+  testata('Gestione segnalazioni', 'Controlla quelle inviate dai cittadini', '#');
+  pagina.innerHTML = `<p class="muto">Sulla mappa vanno solo quelle confermate, senza il nome di chi le ha inviate, per 7 giorni dall'ultima conferma.</p>
+    <button data-a="aggiorna">Aggiorna</button><p class="err" id="err" role="alert"></p><div id="elenco" style="margin-top:12px"></div>`;
+  prova(null, $('err'), caricaGestione);
+}
+/** [da] è lo stato che si vedeva: se intanto un'altra persona l'ha cambiato, il server rifiuta. L'elenco si rilegge comunque. */
+async function cambiaStato(s, stato, testo) {
+  try { await gestione('PUT', `/api/segnalazioni/${s.id}`, { stato, da: s.stato, ...(testo !== undefined && { testo }) }); } finally { await caricaGestione().catch(() => {}); }
+}
+function chiediConferma(s) {
+  finestra.innerHTML = `<form><h3>Mostrare a tutti sulla mappa?</h3><p>${esc(TIPI[s.tipo])} · ${esc(s.indirizzo || 'senza indirizzo')}</p><label for="pTesto">Descrizione pubblica</label><textarea id="pTesto" rows="3" maxlength="500">${esc(s.testo)}</textarea>
+    <p class="aiuto">Togli nomi, telefoni e targhe.${s.foto ? ' La foto non viene pubblicata.' : ''}</p><p class="err" role="alert"></p><div class="riga"><button type="button" data-chiudi>Annulla</button><button class="pri" style="flex:1">Conferma</button></div></form>`;
+  const f = finestra.firstElementChild;
+  f.onsubmit = (e) => { e.preventDefault(); prova(f.querySelector('.pri'), f.querySelector('.err'), async () => { await cambiaStato(s, 'confermata', $('pTesto').value.trim()); finestra.close(); }); };
+  finestra.showModal();
+}
+async function passaAlCoc(s) {
+  if (!confirm(`Passare al COC?\n\nDiventa un'emergenza da gestire nell'area COC, con nome e telefono (se c'è) di chi l'ha inviata. Quando il COC la risolve, si chiude anche qui e sparisce dalla mappa.${s.foto ? ' La foto resta qui.' : ''}`)) return;
+  if (!(await gestione('GET', '/squadre/api/stato')).evento?.aperto) throw new Error('Il COC non ha un\'emergenza aperta');
+  await gestione('POST', '/squadre/api/segnalazioni', { origine: s.id, tipo: s.tipo === 'ostacolo' ? 'altro' : s.tipo, gravita: s.tipo === 'frana' ? 'arancione' : 'giallo', // gravità di partenza, come TIPI_SEGN del COC
+    testo: s.testo, indirizzo: s.indirizzo, lat: s.lat, lon: s.lon, contatto: { nome: s.nome, telefono: s.telefono } });
+  alert('Passata al COC.');
+}
+
+// ---------- utenti (super admin) ----------
+let utenti = null;
+const SPIEGA = { chiusure: 'potrà aggiungere, cambiare e togliere le chiusure. Ogni nuova chiusura avvisa tutti gli utenti.', messaggi: 'potrà inviare notifiche a tutti gli utenti.',
+  segnalazioni: 'potrà vedere chi ha inviato le segnalazioni e decidere quali mostrare sulla mappa. Riceve una mail quando ne arrivano.', segnala: 'potrà inviare segnalazioni.', coc: 'potrà usare tutta l\'area COC.' };
+async function caricaUtenti() {
+  const t = turno, d = await gestione('GET', '/api/admin/utenti');
+  if (t !== turno || !$('elenco')) return;
+  utenti = d;
+  $('elenco').innerHTML = (d.utenti.map((u) => `<div class="card"><div class="testa">${ico('persona')}<div><h3>${esc(u.nome || u.email)}</h3>${u.nome ? `<p class="muto" style="margin:0">${esc(u.email)}</p>` : ''}<p class="muto" style="margin:0">Ultimo accesso: ${quando(u.ultimo_accesso)}</p></div>
+      ${u.bloccato ? '<span class="tag bloccato">bloccato</span>' : ''}</div>
+      ${Object.entries(d.funzioni).map(([k, n]) => `<label class="funz">${esc(n)}<input type="checkbox" data-a="funzione" data-id="${esc(u.id)}" data-f="${esc(k)}" ${u.funzioni.includes(k) ? 'checked' : ''}></label>`).join('')}
+      <div class="riga tra"><button class="link" data-a="blocca" data-id="${esc(u.id)}">${u.bloccato ? 'Sblocca' : 'Blocca'}</button><button class="link rosso" data-a="elimina" data-id="${esc(u.id)}">Elimina</button></div></div>`).join('')
+    || '<p class="muto">Nessun account. Compaiono qui quando qualcuno crea il suo.</p>')
+    + (d.registro.length ? `<h2>Ultime modifiche</h2><div class="card">${d.registro.slice(0, 30).map((r) => `<p class="muto">${quando(r.t)} · ${esc(r.email || 'account eliminato')}: ${esc(r.azione)}</p>`).join('')}</div>` : '');
+}
+function paginaUtenti() {
+  testata('Utenti', 'Funzioni, blocchi e registro', '#');
+  pagina.innerHTML = '<p class="err" id="err" role="alert"></p><div id="elenco"></div>';
+  prova(null, $('err'), caricaUtenti);
+}
+async function cambiaUtente(domanda, metodo, id, corpo) {
+  try { if (confirm(domanda)) await gestione(metodo, `/api/admin/utenti/${id}`, corpo); } finally { await caricaUtenti(); } // rimette anche la spunta se si annulla
+}
+
+// ---------- azioni ----------
+const AZIONI = {
+  'esci-admin': async () => { if (!confirm('Uscire da Super admin? Per rientrare serviranno di nuovo utente e password.')) return; await api('POST', '/api/admin/logout', null, admin()).catch(() => {}); sessionStorage.removeItem(CHIAVE_ADMIN); mostra(); },
+  esci: async () => { if (!confirm('Uscire dall\'account? Per rientrare serviranno mail e password.')) return; await mio('POST', '/api/utenti/logout').catch(() => {}); salvaConto(null); mostra(); },
+  nome: async () => { const nome = prompt('Nome e cognome', conto.nome)?.trim(); if (nome) { salvaConto(daServer(await mio('PUT', '/api/utenti/me', { nome }), conto.token)); mostra(); } },
+  cancella: async () => { if (!confirm('Cancellare l\'account?\n\nMail, nome e funzioni vengono eliminati dal server. I nomi già scritti nel diario delle emergenze restano; le segnalazioni restano senza il tuo nome.')) return; await mio('DELETE', '/api/utenti/me'); salvaConto(null); mostra(); },
+  nuova: async () => sceltaPunto(), aggiorna: caricaGestione, foto: (id) => vediFoto(id),
+  conferma: async (id) => chiediConferma(elenco.find((s) => s.id === id)), risolta: (id) => cambiaStato(elenco.find((s) => s.id === id), 'risolta'), scartata: (id) => cambiaStato(elenco.find((s) => s.id === id), 'scartata'),
+  coc: (id) => passaAlCoc(elenco.find((s) => s.id === id)),
+  funzione: (id, el) => { const u = utenti.utenti.find((x) => x.id === id), f = el.dataset.f, chi = u.nome || u.email, nome = utenti.funzioni[f];
+    return cambiaUtente(el.checked ? `Attivare ${nome}?\n\n${chi} (${u.email}) ${SPIEGA[f] || ''}` : `Togliere ${nome}?\n\n${chi} perderà subito questa funzione.`, 'PUT', id, { funzioni: el.checked ? [...u.funzioni, f] : u.funzioni.filter((x) => x !== f) }); },
+  blocca: (id) => { const u = utenti.utenti.find((x) => x.id === id), chi = u.nome || u.email;
+    return cambiaUtente(u.bloccato ? `Sbloccare ${chi}?\n\nPotrà di nuovo entrare con la sua password.` : `Bloccare ${chi}?\n\nEsce subito da tutti i dispositivi e non può più rientrare.`, 'PUT', id, { bloccato: !u.bloccato }); },
+  elimina: (id) => { const u = utenti.utenti.find((x) => x.id === id); return cambiaUtente(`Eliminare ${u.nome || u.email}?\n\nL'account sparisce dal server. Con la stessa mail potrà crearne uno nuovo, senza funzioni: per impedirlo, usa Blocca.`, 'DELETE', id); },
+};
+pagina.addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (b) prova(b, $('err'), () => AZIONI[b.dataset.a](b.dataset.id, b)); });
+finestra.addEventListener('click', (e) => { if (e.target.closest('[data-chiudi]')) finestra.close(); });
+// "Indietro" mentre si compila una segnalazione: l'indirizzo è ancora #segnala, quindi hashchange non scatta
+$('indietro').addEventListener('click', (e) => { if (location.hash === '#segnala' && !$('mie') && conto) { e.preventDefault(); mostra(); } });
+window.addEventListener('hashchange', mostra);
+window.addEventListener('storage', (e) => { if (e.key !== CHIAVE) return; const prima = conto?.token; conto = leggi(CHIAVE); if (conto?.token !== prima) mostra(); }); // entrato o uscito da un'altra scheda
+// il super admin esce dopo 30 minuti con la scheda in secondo piano, come in admin.html
+let nascosta = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) nascosta = Date.now(); else if (admin() && nascosta && Date.now() - nascosta > 30 * 60000) { sessionStorage.removeItem(CHIAVE_ADMIN); mostra(); }
+});
+
+mostra();
+// nome e funzioni possono essere cambiati: si rileggono, e la sessione si rinnova. Senza rete resta quello salvato
+if (conto) { const token = conto.token; api('GET', '/api/utenti/me', null, token).then((u) => {
+  const nuovo = daServer(u, token), diverso = JSON.stringify(nuovo) !== JSON.stringify(conto);
+  if (conto?.token === token && diverso) { salvaConto(nuovo); if ($('mie') || !location.hash.slice(1)) mostra(); }
+}).catch(() => {}); }
+</script>
+</body>
+</html>

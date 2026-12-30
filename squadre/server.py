@@ -5,12 +5,14 @@ Password COC: variabile d'ambiente COC_PASSWORD, altrimenti data/password_coc.tx
 Con una password sotto gli 8 caratteri il server ascolta solo su questo PC (localhost).
 Solo libreria standard. Dati in data/gestore.json.
 """
+import hashlib
 import json
 import math
 import os
 import re
 import secrets
 import socket
+import sqlite3
 import ssl
 import threading
 import time
@@ -23,11 +25,46 @@ from pathlib import Path
 ROOT = Path(__file__).parent
 DATA = ROOT / "data" / "gestore.json"
 PORT = int(os.environ.get("PORT", 8100))
+# account personali (PC_app/utenti.py): qui si leggono soltanto (unica scrittura: risolvi_origine). Se il file non c'è, resta il solo accesso con password e codici
+UTENTI_DB = Path(os.environ.get("UTENTI_DB") or ROOT.parent / "PC_app" / "data" / "utenti.sqlite3")
 PWD_FILE = ROOT / "data" / "password_coc.txt"
 # HTTPS sulla rete locale: il browser apre la fotocamera dal vivo (lettura QR) e il GPS solo su pagine sicure
 PAGES_ORIGIN = "https://newscastelfrancoveneto-lab.github.io"
 HTTPS_PORT = int(os.environ.get("HTTPS_PORT", 8443))
 CERT, KEY = ROOT / "data" / "https_cert.pem", ROOT / "data" / "https_key.pem"
+
+
+def account(tok):
+    """Sessione di un account personale o del super admin, riletta a ogni richiesta: una funzione tolta vale subito.
+    None = token sconosciuto; ruolo None = account valido ma senza la funzione COC."""
+    if not tok or not UTENTI_DB.exists():
+        return None
+    con = sqlite3.connect(f"{UTENTI_DB.resolve().as_uri()}?mode=ro", uri=True, timeout=2)
+    try:
+        r = con.execute("""SELECT s.tipo, u.nome, u.email, EXISTS(SELECT 1 FROM funzioni f WHERE f.utente_id = u.id AND f.funzione = 'coc')
+                           FROM sessioni s LEFT JOIN utenti u ON u.id = s.utente_id
+                           WHERE s.token_hash = ? AND s.scade > ? AND NOT COALESCE(u.bloccato, 0)""",
+                        (hashlib.sha256(tok.encode()).hexdigest(), time.time())).fetchone()
+    finally:
+        con.close()
+    if not r:
+        return None
+    tipo, nome, email, coc = r
+    if tipo == "admin":
+        return {"ruolo": "coc", "operatore": "Super admin"}
+    return {"ruolo": "coc" if coc else None, "operatore": nome or email}
+
+
+def risolvi_origine(sid):
+    """Il COC ha risolto un'emergenza nata da una segnalazione di un cittadino: chiude anche quella, che sparisce dalla mappa pubblica."""
+    if not sid or not UTENTI_DB.exists():
+        return
+    con = sqlite3.connect(f"{UTENTI_DB.resolve().as_uri()}?mode=rw", uri=True, timeout=2)
+    try:
+        with con:
+            con.execute("UPDATE segnalazioni SET stato='risolta', aggiornata=? WHERE id=? AND stato IN ('nuova', 'confermata')", (time.time(), sid))
+    finally:
+        con.close()
 
 
 def coc_password():
@@ -57,6 +94,7 @@ except ImportError:
     SSL_CTX = None
 CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # niente 0/O/1/I: si legge a voce
 LOCK = threading.Lock()
+RICHIESTA = threading.local()  # .operatore = chi, nel COC, sta facendo la richiesta: finisce nel diario
 COC_PASSWORD = coc_password()
 SICURA = len(COC_PASSWORD) >= 8
 
@@ -194,8 +232,9 @@ def now():
 def log(db, s, testo, chi, **extra):
     """Diario degli eventi: una riga per ogni cosa successa, con ora e autore.
     extra: post={"da","a"} se cambia la postazione, arrivo=id se la squadra la raggiunge: alimentano il registro di ogni postazione."""
+    op = getattr(RICHIESTA, "operatore", None)
     db["diario"].append({"t": now(), "sid": s["id"] if s else None, "squadra": s["nome"] if s else "",
-                         "testo": testo, "chi": chi, **extra})
+                         "testo": testo, "chi": chi, **({"operatore": op} if op else {}), **extra})
     del db["diario"][:-5000]
 
 
@@ -440,6 +479,8 @@ class Handler(SimpleHTTPRequestHandler):
     def session(self, db):
         tok = (self.headers.get("Authorization") or "").removeprefix("Bearer ").strip()
         s = db["sessioni"].get(tok)
+        if not s:
+            return account(tok)
         # sessioni vecchie (senza ora d'accesso) o scadute: va rifatto l'accesso
         if s and now() - s.get("creata", 0) > DURATA_SESSIONE[s["ruolo"]]:
             return None
@@ -495,6 +536,7 @@ class Handler(SimpleHTTPRequestHandler):
             if not 0 <= n <= 200_000:
                 raise ValueError("richiesta troppo grande")
             self._body = json.loads(self.rfile.read(n) or b"{}")
+            RICHIESTA.operatore = None  # il thread può servire più richieste
             with LOCK:
                 db = load()
                 code, out, dirty = self.route(method, parts, db)
@@ -503,6 +545,8 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_json(code, out)
         except (ValueError, KeyError, TypeError, IndexError, StopIteration) as e:
             self.send_json(400, {"errore": str(e) or "dati non validi"})
+        except sqlite3.Error:  # non 401: l'app butterebbe via una sessione ancora buona
+            self.send_json(503, {"errore": "Account non verificabili in questo momento: riprova"})
 
     def route(self, m, parts, db):
         if parts == ["login"] and m == "POST":
@@ -538,6 +582,9 @@ class Handler(SimpleHTTPRequestHandler):
         sess = self.session(db)
         if not sess:
             return 401, {"errore": "Accesso richiesto"}, False
+        if not sess["ruolo"]:
+            return 403, {"errore": "Il tuo account non ha la funzione COC: chiedi all'amministratore"}, False
+        RICHIESTA.operatore = sess.get("operatore")
         coc = sess["ruolo"] == "coc"
 
         mia = None if coc else next(s for s in db["squadre"] if s["id"] == sess["squadra_id"])
@@ -732,7 +779,8 @@ class Handler(SimpleHTTPRequestHandler):
 
         if parts[:1] == ["segnalazioni"]:
             if m == "POST" and len(parts) == 1:
-                g = {"id": uuid.uuid4().hex[:8], "t": now(), **segn_fields(self.body()), "stato": "aperta", "t_chiusa": None}
+                g = {"id": uuid.uuid4().hex[:8], "t": now(), **segn_fields(self.body()), "stato": "aperta", "t_chiusa": None,
+                     "origine": txt(self.body().get("origine"), 40)}  # id della segnalazione del cittadino da cui nasce, se c'è
                 db["segnalazioni"].append(g)
                 del db["segnalazioni"][:-2000]
                 log(db, None, f"Nuova segnalazione {g['gravita']}: {TIPI_SEGN[g['tipo']]} · {g['indirizzo'] or 'senza indirizzo'}", chi)
@@ -752,6 +800,8 @@ class Handler(SimpleHTTPRequestHandler):
                     g.update(stato="risolta", t_chiusa=now(), affidata=b.get("affidata") or "")  # affidata = passata alle forze dell'ordine: per il COC è chiusa
                     log(db, None, f"Segnalazione {'passata a ' + g['affidata'] if g['affidata'] else 'risolta'}: {TIPI_SEGN[g['tipo']]} · {g['indirizzo'] or 'senza indirizzo'}", chi)
                     chiudi_segn(db, g, chi)
+                    if not g["affidata"]:  # passata alle forze dell'ordine: sulla strada il problema c'è ancora
+                        risolvi_origine(g.get("origine"))
                 return 200, g, True
             if m == "DELETE":  # solo per un errore di inserimento
                 chiudi_segn(db, g, chi)

@@ -1,6 +1,8 @@
 """Self-check: python test_server.py (avvia il server su una porta e un file dati temporanei)."""
+import hashlib
 import json
 import os
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -13,7 +15,7 @@ tmp = Path(tempfile.mkdtemp())
 src = Path(__file__).parent
 (tmp / "static").mkdir()
 (tmp / "server.py").write_text((src / "server.py").read_text(encoding="utf-8"), encoding="utf-8")
-proc = subprocess.Popen([sys.executable, str(tmp / "server.py")], env={**os.environ, "PORT": str(PORT), "HTTPS_PORT": str(PORT + 1), "COC_PASSWORD": "pw"})
+proc = subprocess.Popen([sys.executable, str(tmp / "server.py")], env={**os.environ, "PORT": str(PORT), "HTTPS_PORT": str(PORT + 1), "COC_PASSWORD": "pw", "UTENTI_DB": str(tmp / "utenti.sqlite3")})
 
 
 def call(method, path, body=None, tok=None, ip=None):
@@ -298,6 +300,49 @@ try:
     assert call("POST", "login", {"password": "pw"}, ip="5.5.5.5, 9.9.9.9")[0] == 429  # falsificare il primo non basta
     assert call("POST", "login", {"password": "pw"}, ip="8.8.8.8")[0] == 200  # gli altri entrano
     assert call("GET", "stato", tok=coc)[0] == 200  # le sessioni già aperte restano valide
+    # account personali: stesse tabelle di PC_app/utenti.py, lette a ogni richiesta
+    assert call("GET", "stato", tok="t-anna")[0] == 401  # database assente: valgono solo password e codici
+    udb = sqlite3.connect(tmp / "utenti.sqlite3")
+    udb.executescript("""PRAGMA journal_mode=WAL;
+        CREATE TABLE utenti (id TEXT PRIMARY KEY, email TEXT, nome TEXT, bloccato INTEGER DEFAULT 0);
+        CREATE TABLE funzioni (utente_id TEXT, funzione TEXT);
+        CREATE TABLE sessioni (token_hash TEXT PRIMARY KEY, tipo TEXT, utente_id TEXT, scade REAL);
+        INSERT INTO utenti(id, email, nome) VALUES ('a', 'anna@example.org', 'Anna'), ('b', 'bruno@example.org', '');""")
+    for t, tipo, u, scade in (("t-anna", "utente", "a", 1e11), ("t-bruno", "utente", "b", 1e11), ("t-vecchio", "utente", "a", 1), ("t-admin", "admin", None, 1e11)):
+        udb.execute("INSERT INTO sessioni VALUES (?,?,?,?)", (hashlib.sha256(t.encode()).hexdigest(), tipo, u, scade))
+    udb.commit()
+    def udo(sql):
+        udb.execute(sql); udb.commit()
+    prova = lambda t: call("GET", "stato", tok=t)[0]
+    assert [prova(t) for t in ("t-anna", "t-vecchio", "t-boh", "t-admin")] == [403, 401, 401, 200]
+    udo("INSERT INTO funzioni VALUES ('a', 'coc'), ('b', 'coc')")
+    st = call("GET", "stato", tok="t-anna")[1]
+    assert st["ruolo"] == "coc" and "diario" in st
+    def ultimo(t):
+        assert call("POST", "messaggi", {"testo": "prova"}, t)[0] == 200
+        return call("GET", "diario", tok=coc)[1][-1]
+    assert [ultimo(t).get("operatore") for t in ("t-anna", "t-bruno", "t-admin", coc)] == ["Anna", "bruno@example.org", "Super admin", None]
+    assert ultimo("t-anna")["chi"] == "coc"  # le app attuali leggono questo campo
+    # nata da una segnalazione di un cittadino: risolta dal COC si chiude anche quella; passata alle forze dell'ordine o già chiusa, no
+    udb.execute("CREATE TABLE IF NOT EXISTS segnalazioni (id TEXT PRIMARY KEY, stato TEXT, aggiornata REAL)")
+    udb.executemany("INSERT INTO segnalazioni VALUES (?,?,1)", [("c1", "confermata"), ("c2", "confermata"), ("c3", "scartata"), ("c4", "nuova"), ("c5", "confermata")])
+    udb.commit()
+    for o, altro in (("c1", {}), ("c2", {"affidata": "Carabinieri"}), ("c3", {}), ("c4", {}), (None, {})):
+        go = call("POST", "segnalazioni", {**sg, "origine": o}, coc)[1]
+        assert call("PUT", f"segnalazioni/{go['id']}", {"gravita": "rosso"}, coc)[1]["origine"] == (o or "")
+        assert call("PUT", f"segnalazioni/{go['id']}", {"stato": "risolta", **altro}, coc)[0] == 200
+    assert dict(udb.execute("SELECT id, stato FROM segnalazioni")) == {"c1": "risolta", "c2": "confermata", "c3": "scartata", "c4": "risolta", "c5": "confermata"}
+    gr = call("POST", "segnalazioni", {**sg, "origine": "c5"}, coc)[1]
+    udo("DELETE FROM funzioni WHERE utente_id = 'a'")
+    udo("UPDATE utenti SET bloccato = 1 WHERE id = 'b'")
+    assert [prova(t) for t in ("t-anna", "t-bruno", coc)] == [403, 401, 200]  # revoca immediata, la password condivisa resta
+    udo("INSERT INTO funzioni VALUES ('a', 'coc')")
+    udb.close()  # ultimo collegamento chiuso (server_app fermo): si legge lo stesso
+    assert prova("t-anna") == 200
+    (tmp / "utenti.sqlite3").write_bytes(b"rotto" * 500)
+    assert [prova("t-anna"), prova(coc)] == [503, 200]
+    assert call("PUT", f"segnalazioni/{gr['id']}", {"stato": "risolta"}, coc)[0] == 503  # non si perde la chiusura del cittadino: il COC riprova
+    assert next(x for x in call("GET", "stato", tok=coc)[1]["segnalazioni"] if x["id"] == gr["id"])["stato"] == "aperta"
     # versione HTTPS (certificato autofirmato creato al primo avvio): stessa API
     import ssl
     nv = ssl.create_default_context(); nv.check_hostname = False; nv.verify_mode = ssl.CERT_NONE

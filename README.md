@@ -37,6 +37,7 @@ CastelSafe è un progetto civico per i cittadini di Castelfranco Veneto. Riunisc
 | **Mappa** | Strade e aree chiuse, divieti e pericoli segnalati dal Comune, aree di protezione civile e corsi d'acqua su mappa OpenStreetMap, con navigazione verso la destinazione. Toccando un corso d'acqua si vede da dove viene (monte) e dove va (valle). |
 | **Radar e previsioni** | Radar delle precipitazioni del Dipartimento della Protezione Civile e previsioni meteo ARPAV. |
 | **Notifiche** | Avvisi push per nuovi bollettini, soglie dei sensori superate e nuove chiusure, personalizzabili per tipo (anche temporali) e per livello, con ore di quiete. |
+| **Segnalazioni** | Con un account si segnalano strade allagate, alberi caduti e ostacoli. Chi le gestisce le controlla: solo quelle confermate vanno sulla mappa, senza nomi. |
 | **Gestione emergenze** | Area riservata al COC e alle squadre di volontari: apertura e chiusura dell'emergenza, segnalazioni, postazioni, squadre, diario ed emergenze del passato (`squadre/`). |
 | **Cosa fare** | Una guida pratica per ogni rischio (alluvione, temporali, vento forte, neve e ghiaccio, caldo, terremoto, rischio industriale) con le azioni da fare prima, durante e dopo, e i numeri utili a portata di tocco. |
 
@@ -49,7 +50,7 @@ Apri **<https://newscastelfrancoveneto-lab.github.io/CastelSafe/>**.
 È una Progressive Web App: si installa dal browser e si comporta come un'app, con la sua icona, a schermo intero e con le notifiche.
 
 - **Android (Chrome):** menu ⋮ → *Installa app* (oppure il banner che compare in pagina).
-- **iPhone (Safari):** pulsante *Condividi* → *Aggiungi alla schermata Home*. Le notifiche funzionano dall'app aggiunta alla Home.
+- **iPhone (Safari):** pulsante *Condividi* (da iOS 26 è nel menu ••• a destra dell'indirizzo) → *Aggiungi alla schermata Home*. Le notifiche funzionano dall'app aggiunta alla Home.
 
 ### App Android nativa
 Per Android esiste anche un'app nativa, con widget e notifiche più affidabili: **[scarica l'ultima versione](https://github.com/newscastelfrancoveneto-lab/CastelSafe-APK/releases/latest)**. Il codice è nella repo [CastelSafe-APK](https://github.com/newscastelfrancoveneto-lab/CastelSafe-APK).
@@ -80,14 +81,17 @@ CastelSafe non produce dati propri: li legge dalle fonti ufficiali e li presenta
 ```
 .
 ├── index.html       l'app
+├── iphone.js        grafica per iPhone, uguale all'app Android (dal computer si vede con `?iphone`)
+├── indietro.js      "indietro" riporta alla pagina da cui si è partiti
 ├── sw.js            service worker: cache, aggiornamenti, notifiche
 ├── manifest.json    metadati per l'installazione come app
-├── admin.html       area riservata agli amministratori (chiusure e avvisi)
+├── account.html     account, segnalazioni e funzioni riservate (unico punto di accesso)
+├── admin.html       chiusure, messaggi e diagnostica
 ├── squadre/         gestionale emergenze del COC e delle squadre (server e pagina)
 └── icon-*.png       icone
 ```
 
-L'area `admin.html` è accessibile solo a chi è autorizzato.
+Si entra da `account.html`: le funzioni riservate le attiva l'amministratore su ogni account.
 
 ## Sviluppo
 
@@ -101,7 +105,7 @@ python -m http.server 8080      # poi apri http://localhost:8080
 
 Dalla copia locale l'app mostra l'interfaccia, ma i dati in tempo reale e le notifiche richiedono il servizio dedicato.
 
-**Pubblicare una modifica.** GitHub Pages pubblica dal ramo `main`. Ad ogni modifica a `index.html` va cambiata la stringa `APP_VERSION` in `sw.js`: è ciò che permette al browser di accorgersi della nuova versione e mostrare agli utenti il pulsante *Aggiorna*.
+**Pubblicare una modifica.** GitHub Pages pubblica dal ramo `main`. Ad ogni modifica a `index.html` o `iphone.js` va cambiata la stringa `APP_VERSION` in `sw.js`: è ciò che permette al browser di accorgersi della nuova versione e mostrare agli utenti il pulsante *Aggiorna*.
 
 ## Avvertenza
 

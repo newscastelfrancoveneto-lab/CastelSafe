@@ -2,14 +2,15 @@
 // modifica index.html (o altri asset), anche se sw.js non cambia altrimenti.
 // È l'unico modo per cui il browser rileva una nuova versione disponibile e
 // mostra il badge "Aggiornamento disponibile" nell'app.
-const APP_VERSION = '2026-12-22-1';
+const APP_VERSION = '2026-12-30-4';
 
 // Cache dedicata alle icone usate dalle notifiche: le pre-carichiamo così
 // sono sempre disponibili anche se la rete è debole/assente nel momento
 // esatto in cui arriva la push (es. durante un evento meteo), evitando che
 // il sistema mostri un'icona generica al posto di quella dell'app.
 const ICON_CACHE = 'castelsafe-icons-' + APP_VERSION;
-const ICON_URLS = ['icon-192.png', 'icon-512.png', 'badge-96.png'];
+// iphone.js e indietro.js stanno qui con le icone: servono anche senza rete, altrimenti su iPhone tornerebbe la grafica del sito.
+const ICON_URLS = ['icon-192.png', 'icon-512.png', 'badge-96.png', 'iphone.js', 'indietro.js'];
 
 // Cache dell'app shell (la pagina principale): senza questa, ad ogni apertura
 // da chiusa (cold start) il browser deve per forza andare in rete prima di
