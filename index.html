@@ -832,33 +832,12 @@
     }
 
     /* ── PANNELLO DIAGNOSTICA OSM (pressione prolungata su refresh) ── */
-    #osm-diag-backdrop {
-      position: fixed; inset: 0; z-index: 100000;
-      background: rgba(15, 23, 42, 0.45);
-    }
-    #osm-diag-panel {
-      position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
-      z-index: 100001;
-      background: #fff; border-radius: var(--radius-lg);
-      box-shadow: var(--shadow-float);
-      padding: 16px; max-width: calc(100vw - 32px); max-height: calc(100vh - 32px);
-      overflow: auto; font-family: 'Inter', system-ui, sans-serif;
-    }
-    .osm-diag-header {
-      display: flex; align-items: center; justify-content: space-between; gap: 12px;
-      margin-bottom: 12px; font-weight: 800; font-size: 0.92rem; color: var(--text-main);
-    }
-    .osm-diag-close {
-      background: #f1f5f9; border: none; border-radius: 50%;
-      width: 28px; height: 28px; cursor: pointer; font-size: 0.85rem;
-      color: var(--text-muted); flex-shrink: 0;
-    }
     .osm-diag-subtitle {
       font-size: 0.7rem; font-weight: 800; text-transform: uppercase; letter-spacing: .05em;
       color: var(--text-muted); margin: 10px 0 6px;
     }
     .osm-diag-table-wrap { overflow-x: auto; }
-    .osm-diag-table { border-collapse: collapse; }
+    .osm-diag-table { border-collapse: collapse; width: 100%; background: #fff; }
     .osm-diag-table th, .osm-diag-table td {
       border: 1px solid #e2e8f0; padding: 6px 8px; text-align: center;
     }
@@ -883,7 +862,7 @@
     .osm-diag-js-errors { color: #dc2626; }
     .osm-diag-run-btn {
       margin-top: 14px; width: 100%; padding: 10px; border: none; border-radius: var(--radius-md);
-      background: var(--primary); color: #fff; font-weight: 700; cursor: pointer; font-size: 0.85rem;
+      background: var(--primary); color: #fff; font-weight: 700; cursor: pointer; font-size: 0.85rem; font-family: inherit;
     }
     .osm-diag-run-btn:active { transform: scale(0.98); }
 
@@ -1394,11 +1373,12 @@
     #wz .wz-passi li::before { content: counter(p); position: absolute; left: 0; top: -2px; width: 30px; height: 30px; border-radius: 50%; background: var(--primary); color: #fff; font-weight: 800; display: grid; place-items: center; }
     #wz .wz-passi svg { width: 1.35em; height: 1.35em; vertical-align: -.3em; }
     #wz .wz-freccia { flex: none; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 12px max(6px, env(safe-area-inset-bottom)); color: var(--primary); font-weight: 800; text-align: center; line-height: 1.25; }
-    #wz .wz-freccia svg { width: 46px; height: 46px; animation: wz-su-giu 1s ease-in-out infinite alternate; }
-    #wz .wz-freccia.destra { align-items: flex-end; text-align: right; } #wz .wz-freccia.alto { padding: max(6px, env(safe-area-inset-top)) 60px 0; } #wz .wz-freccia.alto svg { transform: rotate(180deg); animation: none; }
+    #wz .wz-freccia span svg { width: 1.4em !important; height: 1.4em !important; vertical-align: -.3em; }
+    #wz .wz-freccia > svg { width: 46px; height: 46px; animation: wz-su-giu 1s ease-in-out infinite alternate; }
+    #wz .wz-freccia.destra { align-items: flex-end; text-align: right; } #wz .wz-freccia.alto { padding: max(6px, env(safe-area-inset-top)) 60px 0; } #wz .wz-freccia.alto > svg { transform: rotate(180deg); animation: none; }
     #wz .wz-freccia.colpo { background: var(--primary); color: #fff; }
     @keyframes wz-su-giu { from { transform: translateY(-6px); } to { transform: translateY(4px); } }
-    @media (prefers-reduced-motion: reduce) { #wz .wz-freccia svg { animation: none; } }
+    @media (prefers-reduced-motion: reduce) { #wz .wz-freccia > svg { animation: none; } }
     #wz .wz-gira { display: none; }
     @media (orientation: landscape) and (max-height: 500px) { #wz .wz-gira { display: block; } #wz .wz-freccia:not(.alto) { display: none; } }
     /* ── Richiamo attenzione campanella notifiche non attive ── */
@@ -2399,6 +2379,14 @@
     <div class="np-note">Su iPhone suono e vibrazione dipendono anche dalle impostazioni di iOS, che potrebbero non rispettare «Muta».</div>
     <div id="np-status" class="np-status" role="status" aria-live="polite"></div>
     <div id="np-content"></div>
+  </div>
+</div>
+
+<div id="osm-diag-modal" class="modal-overlay" onclick="if(event.target===this)this.classList.remove('open')">
+  <div class="modal-box">
+    <button class="modal-close-btn" onclick="document.getElementById('osm-diag-modal').classList.remove('open')" title="Chiudi" aria-label="Chiudi">✕</button>
+    <h2>Stato servizi</h2>
+    <div id="osm-diag-panel"></div>
   </div>
 </div>
 
@@ -4461,30 +4449,13 @@ async function refreshCacheReadyState() {
 }
 
 let osmDiagPanelEl = null;
-let osmDiagBackdropEl = null;
-
-function closeOsmDiagPanel() {
-  if (osmDiagPanelEl) { osmDiagPanelEl.remove(); osmDiagPanelEl = null; }
-  if (osmDiagBackdropEl) { osmDiagBackdropEl.remove(); osmDiagBackdropEl = null; }
-}
 
 async function openOsmDiagPanel() {
-  closeOsmDiagPanel();
   await refreshCacheReadyState();
   const labels = osmDiagServiceLabels();
 
-  osmDiagBackdropEl = document.createElement('div');
-  osmDiagBackdropEl.id = 'osm-diag-backdrop';
-  osmDiagBackdropEl.addEventListener('click', closeOsmDiagPanel);
-  document.body.appendChild(osmDiagBackdropEl);
-
-  const panel = document.createElement('div');
-  panel.id = 'osm-diag-panel';
+  const panel = document.getElementById('osm-diag-panel');
   panel.innerHTML = `
-    <div class="osm-diag-header">
-      <span>Stato servizi</span>
-      <button type="button" class="osm-diag-close" aria-label="Chiudi">✕</button>
-    </div>
     <div class="osm-diag-subtitle">Dati OSM</div>
     <div class="osm-diag-table-wrap">
       <table class="osm-diag-table">
@@ -4538,10 +4509,9 @@ async function openOsmDiagPanel() {
     <div class="osm-diag-cache-debug osm-diag-js-errors osm-diag-server-hint">${osmDiagServerHintText()}</div>
     <button type="button" class="osm-diag-run-btn">Aggiorna ora</button>
   `;
-  document.body.appendChild(panel);
   osmDiagPanelEl = panel;
+  document.getElementById('osm-diag-modal').classList.add('open');
 
-  panel.querySelector('.osm-diag-close').addEventListener('click', closeOsmDiagPanel);
   // Aggiorna ora = lo stesso refresh reale usato altrove (dati OSM + barra
   // allerte + chiusure): la tabella e le righe sotto si popolano osservando
   // i veri tentativi di rete, non una query di prova a parte.
@@ -7829,13 +7799,14 @@ function showIOSInstallBanner() {
   ];
 
   // iPhone in Safari: tutto in una pagina. I pulsanti da toccare sono quelli di Safari, non questi: li indica la freccia.
-  // Da iOS 26 «Condividi» sta nel menu ••• a destra dell'indirizzo; prima è al centro della barra in basso. Su iPad è in alto a destra.
+  // «Condividi» è al centro della barra in basso, ma da iOS 26, con le schede in versione compatta, sta nel menu ••• a destra dell'indirizzo:
+  // la pagina non può sapere quale delle due, quindi si dicono entrambe e la freccia resta al centro. Su iPad è in alto a destra.
   function pInstalla() {
     const nuovo = parseInt((UA.match(/Version\/(\d+)/) || [])[1], 10) >= 26 && !IPAD;
     const passo = IPAD ? `Tocca <strong>Condividi</strong> ${SHARE}, in alto a destra nella barra di Safari.`
-      : nuovo ? `Nella barra di Safari, <strong>in basso a destra</strong> accanto all'indirizzo, tocca i <strong>tre puntini •••</strong> e poi <strong>Condividi</strong> ${SHARE}.<br><span class="wz-note">Se in basso vedi già ${SHARE}, tocca quello.</span>`
+      : nuovo ? `Nella barra di Safari, qui sotto, tocca <strong>Condividi</strong> ${SHARE}.<br><strong>Non c'è?</strong> Tocca i <strong>tre puntini •••</strong> in basso a destra e poi <strong>Condividi</strong> ${SHARE}.`
       : `Nella barra di Safari, <strong>in basso al centro</strong>, tocca <strong>Condividi</strong> ${SHARE}.`;
-    const punta = `<div class="wz-freccia${IPAD ? ' alto destra' : nuovo ? ' destra' : ''}" role="status">${IPAD ? '' : '<span>Il pulsante è qui sotto, in Safari</span>'}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v17M5 13l7 7 7-7"/></svg>${IPAD ? '<span>Il pulsante è qui sopra, in Safari</span>' : ''}</div>`;
+    const punta = `<div class="wz-freccia${IPAD ? ' alto destra' : ''}" role="status">${IPAD ? '' : `<span>Cerca ${SHARE}${nuovo ? ' oppure •••' : ''} qui sotto, in Safari</span>`}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v17M5 13l7 7 7-7"/></svg>${IPAD ? '<span>Il pulsante è qui sopra, in Safari</span>' : ''}</div>`;
     return { installa: true, sopra: IPAD ? punta : '', sotto: IPAD ? '' : punta, h: `<h2>Installa CastelSafe</h2>
       <p class="wz-dove">I pulsanti da toccare non sono in questa pagina: sono in Safari, qui ${IPAD ? 'sopra' : 'sotto'}.</p>
       <p class="wz-no wz-gira">Tieni il telefono in verticale: così la barra di Safari è in basso.</p>

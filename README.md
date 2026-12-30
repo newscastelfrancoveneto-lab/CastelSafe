@@ -50,7 +50,7 @@ Apri **<https://newscastelfrancoveneto-lab.github.io/CastelSafe/>**.
 È una Progressive Web App: si installa dal browser e si comporta come un'app, con la sua icona, a schermo intero e con le notifiche.
 
 - **Android (Chrome):** menu ⋮ → *Installa app* (oppure il banner che compare in pagina).
-- **iPhone (Safari):** pulsante *Condividi* (da iOS 26 è nel menu ••• a destra dell'indirizzo) → *Aggiungi alla schermata Home*. Le notifiche funzionano dall'app aggiunta alla Home.
+- **iPhone (Safari):** pulsante *Condividi* (in basso al centro; se non c'è, è nel menu ••• a destra dell'indirizzo) → *Aggiungi alla schermata Home*. Le notifiche funzionano dall'app aggiunta alla Home.
 
 ### App Android nativa
 Per Android esiste anche un'app nativa, con widget e notifiche più affidabili: **[scarica l'ultima versione](https://github.com/newscastelfrancoveneto-lab/CastelSafe-APK/releases/latest)**. Il codice è nella repo [CastelSafe-APK](https://github.com/newscastelfrancoveneto-lab/CastelSafe-APK).
