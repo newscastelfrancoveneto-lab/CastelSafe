@@ -1,6 +1,11 @@
 # Portale Gestione emergenze (COC / squadre)
 
 Server Python (solo libreria standard): `python server.py` (HTTP 8100, HTTPS 8443).
+Prova automatica: `python test_server.py` (usa una porta e dati temporanei).
+
+Chi entra e come:
+- **COC:** con l'account personale di CastelSafe, se l'amministratore ha attivato la funzione COC.
+- **Squadre:** con il QR o il codice della squadra, senza account.
 
 I segreti NON sono nel repo e restano solo sul Raspberry Pi:
 - password COC: variabile `COC_PASSWORD` oppure `data/password_coc.txt`
